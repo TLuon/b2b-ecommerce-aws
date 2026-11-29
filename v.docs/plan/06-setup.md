@@ -1,224 +1,186 @@
-# 06 — Hướng dẫn cài đặt (Setup)
+# 06 — Hướng dẫn cài đặt & Thống nhất bộ công nghệ (Setup)
 
-Làm tuần tự từng bước, kiểm tra xong bước nào mới sang bước tiếp theo.
+Tài liệu này xác lập chính thức **Bộ công nghệ chuẩn mực (Golden Stack)** và quy trình cài đặt, vận hành dự án theo 2 chế độ: **Chạy thử nghiệm nội bộ (Local Runner)** và **Triển khai Cloud thực tế (AWS SAM Deployment)**.
 
-## 0. Yêu cầu trước khi bắt đầu
+---
 
-| Công cụ | Ghi chú |
-|---|---|
-| Tài khoản AWS mới | Dùng Free Tier và tín dụng $200 |
-| AWS CLI v2 | `aws --version` |
-| AWS SAM CLI (khuyến nghị) | Dùng để triển khai bằng Infrastructure as Code |
-| Python 3.12 hoặc Node.js 20 | Chọn một ngôn ngữ cho Lambda |
-| k6 hoặc Postman | Chạy kịch bản tải |
-| Git | Quản lý mã nguồn |
+## 1. Thống Nhất Bộ Công Nghệ Chính Thức (Golden Tech Stack)
 
-## 1. Bảo mật tài khoản AWS (làm đầu tiên)
-
-1. Bật **MFA** cho tài khoản Root.
-2. Tạo IAM Identity Center user hoặc IAM user quyền hạn chế để làm việc hằng ngày. **Không** tạo Access Key quyền Administrator.
-3. Vào **AWS Budgets**, tạo budget 10 USD/tháng, cảnh báo qua email ở 50% và 80%.
-4. Chọn region `ap-southeast-1` cho toàn bộ tài nguyên.
-5. Cấu hình CLI:
-
-```bash
-aws configure sso          # hoặc aws configure
-aws sts get-caller-identity
-export AWS_REGION=ap-southeast-1
-```
-
-## 2. Cấu trúc thư mục mã nguồn
-
-```
-officehub/
-├── template.yaml              # SAM: bảng, Lambda, SFN, API, Cognito, SQS, SNS
-├── statemachine/
-│   └── checkout_saga.asl.json # Định nghĩa ASL cho Step Functions
-├── src/
-│   ├── api/                   # products, rfq, kyb, orders, trace, admin, shops, notifications, reviews, tickets, ai
-│   ├── saga/                  # validate, create_order, hold, payment, shipment, confirm, c1, c2, c3
-│   ├── webhook/               # payment_webhook (VietQR / Sandbox)
-│   ├── jobs/                  # reconcile_holds
-│   └── common/                # pricing.py, moq.py, logging.py, authz.py, errors.py, vietqr.py
-├── seed/seed.py               # Nạp dữ liệu mẫu 3 shop, SKU, combo AI, tài khoản
-├── web/                       # Frontend SPA (12 màn hình, Role Switcher, VietQR, Chuông báo)
-├── server/                    # Local Runner (chạy thử nghiệm offline trước khi deploy AWS)
-└── tests/                     # k6, postman, unit & integration tests
-```
-
-## 3. Amazon Cognito
-
-1. Tạo **User Pool** `officehub-users` (đăng nhập bằng email).
-2. Tạo **App client** không có secret (cho SPA), bật luồng `USER_PASSWORD_AUTH` hoặc dùng Hosted UI.
-3. Tạo các **Groups**: `REQUESTER`, `APPROVER`, `ACCOUNTANT`, `COMP_ADMIN`, `SHOP_OWNER`, `PLATFORM_ADMIN`.
-4. Tạo 1 user mỗi vai trò để test (xem `07-seed-data.md`).
-5. Ghi lại `UserPoolId`, `ClientId`, issuer URL để cấu hình JWT Authorizer.
-
-Lưu ý: `companyId` và `shopId` **không** lấy từ token do client gửi. Lambda tra `cognito_sub` trong `B2B_Users` (GSI1) để suy ra `companyId`, `role`, `shop_id`.
-
-## 4. DynamoDB — 15 bảng
-
-Dùng chế độ **On-demand** hoặc Provisioned 1–5 RCU/WCU để nằm trong Always Free.
-
-Ví dụ tạo bảng `Inventory_Stock` bằng CLI:
-
-```bash
-aws dynamodb create-table \
-  --table-name Inventory_Stock \
-  --attribute-definitions AttributeName=pk,AttributeType=S AttributeName=sk,AttributeType=S \
-  --key-schema AttributeName=pk,KeyType=HASH AttributeName=sk,KeyType=RANGE \
-  --billing-mode PAY_PER_REQUEST
-```
-
-Bật TTL cho 2 bảng:
-
-```bash
-aws dynamodb update-time-to-live --table-name Inventory_Reservations \
-  --time-to-live-specification "Enabled=true,AttributeName=expires_at"
-
-aws dynamodb update-time-to-live --table-name Idempotency_Records \
-  --time-to-live-specification "Enabled=true,AttributeName=expiration"
-```
-
-Bảng `Idempotency_Records` dùng khóa `id` (HASH) và `sort_key` (RANGE) theo chuẩn Powertools.
-
-Danh sách bảng và GSI xem `docs/02-erd.md` (mục 2). Làm theo checklist:
-
-| Bảng | Đã tạo | GSI | TTL |
+| Tầng hệ thống | Công nghệ chính thức | Phiên bản & Thư viện chủ đạo | Lý do thống nhất lựa chọn |
 |---|---|---|---|
-| `B2B_Companies` | ☐ | GSI1 `tax_code` | |
-| `B2B_Users` | ☐ | GSI1 `cognito_sub` | |
-| `Shops` | ☐ | GSI1 `status` | |
-| `Products_Catalog` | ☐ | GSI1 `shop_id`, GSI2 `category_id` | |
-| `Contract_Prices` | ☐ | | |
-| `RFQ_Quotes` | ☐ | GSI1 `shop_id#status` | |
-| `B2B_Orders` | ☐ | GSI1 `COMP#id` + `created_at` | |
-| `B2B_Order_Items` | ☐ | | |
-| `B2B_Shipments_Invoices` | ☐ | GSI1 `shop_id` + `created_at` | |
-| `Shop_Settlements` | ☐ | GSI1 `status` | |
-| `Inventory_Stock` | ☐ | | |
-| `Inventory_Reservations` | ☐ | GSI1 `status#expires_at` | `expires_at` |
-| `Payment_Transactions` | ☐ | GSI1 `company_id#status` | |
-| `Saga_Execution_Logs` | ☐ | GSI1 `ORDER#orderId` | |
-| `Idempotency_Records` | ☐ | | `expiration` |
-| `Shop_Notifications` | ☐ | GSI1 `is_read#created_at` | |
-| `Support_Tickets` | ☐ | GSI1 `shop_id#status`, GSI2 `company_id` | |
-| `Customer_Behavior_Events` | ☐ | GSI1 `event_type#created_at` | `ttl_retention` |
-| `B2B_Tenders` | ☐ | GSI1 `status#deadline` | |
-| `Platform_Vouchers` | ☐ | GSI1 `status#valid_until` | |
-| `Shop_Vouchers` | ☐ | GSI1 `status` | |
-| `Customer_Wallets` | ☐ | | |
-| `Chat_Messages` | ☐ | GSI1 `is_read#created_at` | |
+| **Frontend** | **React 18 + Vite** | `react`, `vite`, `tailwindcss`, `lucide-react`, `zustand` | Build SPA tĩnh siêu nhẹ, host vĩnh viễn trên S3 + CloudFront với chi phí $0, giao diện 15 màn hình đẹp như Shopee, quản lý state giỏ hàng đa shop và chuông báo realtime mượt mà. |
+| **Backend** | **Python 3.12** | `boto3`, `aws-lambda-powertools`, `pydantic` | Tối ưu hóa số 1 cho AWS Serverless, khởi động lạnh cực nhanh (100–150ms), hỗ trợ native module `@idempotent_function` chống trùng lặp, code ngắn gọn, xử lý AI Copilot mạnh mẽ. |
+| **Database** | **Amazon DynamoDB** | NoSQL On-Demand, DynamoDB Streams | Miễn phí vĩnh viễn 25 GB (Always Free Tier), hỗ trợ Optimistic Locking (`version` + `ConditionExpression`) chống âm kho và Time-To-Live (TTL) tự hủy 0 WCU. |
+| **Caching** | **Redis** | `redis-py` / Amazon ElastiCache | Cache In-Memory danh mục sản phẩm và quota Flash Sale giờ vàng xử lý phản hồi trong < 2ms. |
+| **Điều phối Saga**| **AWS Step Functions** | Standard Workflow (JSON ASL) | Điều phối 6 bước thuận T0 $\rightarrow$ T5 và 3 bước bù trừ C3 $\rightarrow$ C1, trực quan hóa đồ thị khi demo chấm điểm. |
+| **Event-Driven** | **Amazon EventBridge** | Custom Event Bus (`officehub-events`) | Phân tách rời rạc các service (chuông báo, email SNS, CDP, Data Lake) khi có sự kiện `order.confirmed`. |
+| **Data Lake** | **S3 + Athena SQL** | Parquet, Amazon Athena Serverless | Lưu trữ dữ liệu giao dịch lớn dài hạn và chạy câu lệnh SQL phân tích trực tiếp trên S3. |
+| **An ninh (Sec)** | **AWS WAF + KMS** | AWS WAF, AWS KMS, Secrets Manager | Chống DDoS, Rate Limiting chặn bot cào dữ liệu, mã hóa tĩnh dữ liệu tài chính. |
+| **Phục hồi (Ops)**| **SQS DLQ + SNS** | Amazon SQS, Amazon SNS, CloudWatch | Hàng đợi chết cho lỗi bù trừ `MANUAL_RECOVERY_REQUIRED` và email cảnh báo tức thì. |
+| **Hạ tầng (IaC)** | **AWS SAM CLI** | CloudFormation YAML (`template.yaml`) | Định nghĩa 100% hạ tầng bằng code, triển khai bằng 1 câu lệnh duy nhất. |
 
-## 5. Lambda
+---
 
-1. Thêm **Powertools for AWS Lambda** (Lambda Layer chính thức hoặc đóng gói cùng code).
-2. Tạo các hàm theo thư mục `src/` (mỗi hàm một IAM role riêng, quyền tối thiểu).
-3. Biến môi trường chung:
+## 2. Cấu Trúc Thư Mục Mã Nguồn Hợp Nhất
 
-| Biến | Ví dụ |
-|---|---|
-| `TABLE_PREFIX` | `oh-dev-` |
-| `DEMO_MODE` | `true` (chỉ môi trường demo) |
-| `HOLD_TTL_SECONDS` | `900` |
-| `STATE_MACHINE_ARN` | ARN của `CheckoutSaga` |
-| `PAYMENT_WEBHOOK_SECRET` | Lưu ở SSM Parameter Store, không viết thẳng vào code |
-| `LOG_LEVEL` | `INFO` |
-
-4. Log theo JSON có `sagaId`, `orderId` (Powertools Logger).
-5. Timeout gợi ý: các hàm Saga 10–15 giây, bộ nhớ 256 MB.
-
-## 6. SQS và SNS
-
-```bash
-aws sqs create-queue --queue-name officehub-recovery-dlq
-aws sqs create-queue --queue-name officehub-notify-dlq
-aws sns create-topic --name officehub-alerts
-aws sns subscribe --topic-arn <ARN> --protocol email --notification-endpoint you@example.com
+```
+b2b-ecommerce-aws/
+├── template.yaml                  # AWS SAM: Định nghĩa 23 bảng DynamoDB, Step Functions, Lambdas, WAF, SQS, SNS
+├── .gitignore                     # Chặn file rác, node_modules, cache, .aws-sam
+├── README.md                      # Giới thiệu tổng quan và mục lục dự án
+├── statemachine/
+│   └── checkout_saga.asl.json     # File ASL State Machine của AWS Step Functions
+├── src/
+│   ├── common/                    # pricing.py, moq.py, authz.py, errors.py, vietqr.py, db.py, logger.py
+│   ├── saga/                      # 9 hàm Lambda Saga:
+│   │   ├── t0_validate_order.py
+│   │   ├── t1_create_pending_order.py
+│   │   ├── t2_hold_inventory.py   # TransactWriteItems + Optimistic Lock
+│   │   ├── t3_process_payment.py  # VietQR / Net-30 Pivot step
+│   │   ├── t4_create_shipments.py # Tách 3 lô giao riêng theo shop
+│   │   ├── t5_confirm_notify.py   # CONFIRMED + Bắn sự kiện EventBridge
+│   │   ├── c3_refund_or_unlock.py # Mở khóa công nợ / Hoàn tiền ví sàn
+│   │   ├── c2_release_hold.py     # Nhả tồn kho 3 shop
+│   │   └── c1_cancel_order.py     # Hủy đơn
+│   ├── api/                       # REST API handlers:
+│   │   ├── products.py, shops.py, cart.py, checkout.py, orders.py
+│   │   ├── notifications.py       # Chuông báo Realtime đơn mới
+│   │   ├── vouchers.py            # Voucher đa tầng (Sàn + Shop)
+│   │   ├── flash_sales.py         # Flash Sale đếm ngược & quota Redis
+│   │   ├── wallet.py              # Ví sàn OfficeHub & Hoàn tiền tức thì
+│   │   ├── tenders.py             # Đấu thầu ngược B2B (Reverse Auction)
+│   │   ├── chat.py                # In-App Chat trực tiếp
+│   │   ├── reviews_tickets.py     # Đánh giá 5 sao & Khiếu nại Maker-Checker
+│   │   ├── ai_copilot.py          # AI Semantic Search & Procurement Copilot
+│   │   └── athena_analytics.py    # Truy vấn SQL Data Lake
+│   └── webhook/
+│       └── payment_webhook.py     # Webhook xác thực chữ ký số VietQR
+├── seed/
+│   └── seed.py                    # Script nạp dữ liệu mẫu 3 shop, 10 SKU, Vouchers, Thầu B2B
+├── web/                           # Ứng dụng Frontend (React 18 + Vite + Tailwind CSS)
+│   ├── package.json
+│   ├── vite.config.ts
+│   ├── tailwind.config.js
+│   ├── src/
+│   │   ├── components/            # Header, RoleSwitcher, VietQRModal, ChatBox, BellPopup...
+│   │   ├── pages/                 # 15 Màn hình giao diện (Buyer Mall, Seller Center, Admin)
+│   │   ├── stores/                # Zustand stores: cartStore, notificationStore, authStore
+│   │   └── services/              # API Client kết nối Backend
+├── server/
+│   └── local_runner.py            # Local Dev Server (mô phỏng DynamoDB & Saga chạy offline)
+├── tests/
+│   ├── test_saga.py               # Unit test kiểm thử chuỗi Saga T0-T5 và C3-C1
+│   ├── test_concurrency.js        # Script k6 bắn 20 request tranh chấp tồn kho
+│   └── test_flash_sale.js         # Script k6 bắn 100 request thử tải Flash Sale
+└── v.docs/
+    ├── plan/                      # 10 file tài liệu kỹ thuật chi tiết
+    ├── A/                         # Không gian làm việc riêng của Người A
+    └── B/                         # Không gian làm việc riêng của Người B
 ```
 
-Xác nhận email đăng ký SNS trong hộp thư.
+---
 
-## 7. Step Functions
+## 3. Checklist 23 Bảng Cơ Sở Dữ Liệu DynamoDB
 
-1. Tạo state machine **Standard** tên `CheckoutSaga` từ file `statemachine/checkout_saga.asl.json`.
-2. Thay các placeholder `${...}` bằng ARN Lambda và URL SQS thật.
-3. Gán IAM role cho phép `lambda:InvokeFunction` và `sqs:SendMessage`.
-4. Bật **logging** mức `ERROR` về CloudWatch Logs.
-5. Chạy thử trong Console với input mẫu (xem `08-test-plan.md`) và xem sơ đồ trực quan.
+Toàn bộ bảng được cấu hình chế độ **On-Demand (PAY_PER_REQUEST)** để nằm trọn trong hạn mức miễn phí vĩnh viễn (Always Free):
 
-## 8. API Gateway (HTTP API)
+| # | Tên bảng DynamoDB | Khóa chính (PK) | Khóa phân loại (SK) | Chỉ mục GSI | TTL Attribute |
+|---|---|---|---|---|---|
+| 1 | `oh-dev-B2B_Companies` | `COMP#{companyId}` | `PROFILE` | GSI1: `tax_code` | |
+| 2 | `oh-dev-B2B_Users` | `COMP#{companyId}` | `USER#{userId}` | GSI1: `cognito_sub` | |
+| 3 | `oh-dev-Shops` | `SHOP#{shopId}` | `PROFILE` | GSI1: `status` | |
+| 4 | `oh-dev-Products_Catalog` | `PROD#{productId}` | `SKU#{skuCode}` | GSI1: `shop_id`, GSI2: `category_id` | |
+| 5 | `oh-dev-Contract_Prices` | `COMP#{companyId}` | `CONTRACT#{shopId}#{skuCode}` | | |
+| 6 | `oh-dev-RFQ_Quotes` | `COMP#{companyId}` | `RFQ#{rfqId}` | GSI1: `shop_id#status` | |
+| 7 | `oh-dev-B2B_Tenders` | `TENDER#{tenderId}` | `META` / `BID#{shopId}` | GSI1: `status#deadline` | |
+| 8 | `oh-dev-Platform_Vouchers`| `VOUCHER#{code}` | `RULE` | GSI1: `status#valid_until` | |
+| 9 | `oh-dev-Shop_Vouchers` | `SHOP#{shopId}` | `VOUCHER#{code}` | GSI1: `status` | |
+| 10| `oh-dev-Customer_Wallets` | `COMP#{companyId}` | `WALLET` | | |
+| 11| `oh-dev-Chat_Messages` | `CONV#{companyId}#{shopId}` | `MSG#{timestamp}` | GSI1: `is_read#created_at` | |
+| 12| `oh-dev-B2B_Orders` | `ORDER#{orderId}` | `META` | GSI1: `COMP#{companyId}` + `created_at` | |
+| 13| `oh-dev-B2B_Order_Items` | `ORDER#{orderId}` | `ITEM#{shopId}#{skuCode}` | | |
+| 14| `oh-dev-B2B_Shipments_Invoices`| `ORDER#{orderId}` | `SHIP#{shopId}#{shipId}` | GSI1: `shop_id` + `created_at` | |
+| 15| `oh-dev-Shop_Settlements` | `SHOP#{shopId}` | `SETTLE#{orderId}` | GSI1: `status` | |
+| 16| `oh-dev-Inventory_Stock` | `SKU#{shopId}#{skuCode}` | `WAREHOUSE#{whId}` | | |
+| 17| `oh-dev-Inventory_Reservations`| `ORDER#{orderId}` | `HOLD#{shopId}#{skuCode}` | GSI1: `status#expires_at` | `expires_at` |
+| 18| `oh-dev-Payment_Transactions` | `ORDER#{orderId}` | `TXN#{txnId}` | GSI1: `company_id#status` | |
+| 19| `oh-dev-Saga_Execution_Logs` | `SAGA#{sagaId}` | `STEP#{seq}#{stepName}` | GSI1: `ORDER#{orderId}` | |
+| 20| `oh-dev-Idempotency_Records` | `id` | `sort_key` | | `expiration` |
+| 21| `oh-dev-Shop_Notifications` | `SHOP#{shopId}` | `NOTIF#{timestamp}` | GSI1: `is_read#created_at` | |
+| 22| `oh-dev-Support_Tickets` | `TICKET#{ticketId}` | `META` | GSI1: `shop_id#status` | |
+| 23| `oh-dev-Customer_Behavior_Events`| `COMP#{companyId}`| `EVT#{timestamp}#{skuCode}`| GSI1: `event_type#created_at` | `ttl_retention` |
 
-1. Tạo HTTP API `officehub-api`.
-2. Thêm **JWT Authorizer** trỏ tới issuer của Cognito User Pool, audience là `ClientId`.
-3. Gắn các route trong `docs/04-api-spec.md`. Route `/webhooks/payment` **không** dùng authorizer (xác thực bằng chữ ký HMAC).
-4. Bật CORS cho domain CloudFront.
-5. Bật access log về CloudWatch.
+---
 
-Ghi chú chi phí: API Gateway trên tài khoản tạo sau 15/07/2025 trừ vào tín dụng $200. Lambda Function URL rẻ hơn nhưng **không** có JWT Authorizer của Cognito, nên chỉ dùng cho endpoint thử nghiệm đơn giản.
+## 4. Chế Độ Vận Hành 1: Local Runner (Phát triển & Demo Offline Tức Thì)
 
-## 9. Frontend (S3 + CloudFront)
-
-1. Tạo bucket S3 riêng tư, **chặn toàn bộ public access**.
-2. Tạo distribution CloudFront với **Origin Access Control** trỏ tới bucket.
-3. Đặt `index.html` làm default root object và xử lý SPA fallback (403/404 thì trả `index.html`).
-4. Cấu hình `web/config.js` gồm `API_BASE_URL`, `COGNITO_CLIENT_ID`, `COGNITO_DOMAIN`.
-5. Upload:
-
-```bash
-aws s3 sync web/ s3://<bucket-name>/ --delete
-aws cloudfront create-invalidation --distribution-id <ID> --paths "/*"
-```
-
-## 10. CloudWatch
-
-1. **Dashboard** `OfficeHub-Saga` với các metric namespace `AWS/States`: `ExecutionsStarted`, `ExecutionsSucceeded`, `ExecutionsFailed`, `ExecutionsAborted`, `ExecutionsTimedOut`, `ExecutionTime`. Thêm nhóm Lambda: `LambdaFunctionsFailed`, `LambdaFunctionRunTime`, `ExecutionThrottled`.
-2. **Alarm 1:** `ExecutionsFailed >= 1` trong 5 phút, gửi SNS.
-3. **Alarm 2:** `LambdaFunctionRunTime` vượt ngưỡng (ví dụ trung bình > 5.000 ms), gửi SNS.
-4. Tạo một truy vết sẵn trong **Logs Insights** (xem mẫu ở `05-saga-asl.md`).
-
-Giữ trong hạn mức miễn phí: tối đa 3 dashboard, 10 alarm, 5 GB logs.
-
-## 11. Nạp dữ liệu mẫu
+Để 2 người lập trình viên làm việc ngay trên máy tính mà không cần tốn tiền tài khoản AWS, hệ thống cung cấp **Local Runner**:
 
 ```bash
-cd seed
-python seed.py --prefix oh-dev- --region ap-southeast-1
+# 1. Cài đặt các thư viện Python
+pip install boto3 aws-lambda-powertools pydantic fastapi uvicorn
+
+# 2. Khởi chạy Backend Local Runner (Cổng 8000)
+python server/local_runner.py
+
+# 3. Khởi chạy Frontend React Vite (Cổng 3000)
+cd web
+npm install
+npm run dev
 ```
 
-`seed.py` đọc dữ liệu trong `07-seed-data.md` và ghi vào các bảng. Sau khi chạy:
+- Trình duyệt tự động mở `http://localhost:3000`.
+- Hỗ trợ thanh chuyển vai trò (Khách / 3 Shop / Admin).
+- Giả lập đầy đủ: Lưu trữ in-memory/sqlite cho 23 bảng, Step Functions Saga chạy cục bộ, sinh mã VietQR thật, chuông reo đơn mới và bảng tiêm lỗi demo.
 
-- Có 3 shop `ACTIVE`, 10 SKU, tồn kho đầy đủ.
-- Có 3 công ty mua (2 `VERIFIED`, 1 `PENDING_KYB`) và các user theo vai trò.
+---
 
-## 12. Kiểm tra nhanh sau cài đặt (smoke test)
+## 5. Chế Độ Vận Hành 2: Triển Khai Lên AWS Cloud Thật Bằng AWS SAM
 
-| # | Bước | Kỳ vọng |
-|---|---|---|
-| 1 | Đăng nhập bằng user `REQUESTER` công ty 1 | Nhận được JWT |
-| 2 | `GET /products` | Thấy sản phẩm của cả 3 shop, có `resolvedPrice` |
-| 3 | `POST /orders/checkout` (Net-30, 1 SKU) | `202` và có `executionArn` |
-| 4 | Mở Step Functions Console | Execution `Succeeded` |
-| 5 | `GET /sagas/{orderId}/trace` | Đủ 6 bước `SUCCEEDED` |
-| 6 | Gửi lại cùng `Idempotency-Key` | Trả kết quả cũ, không có execution mới |
+Khi hoàn tất code và chuẩn bị báo cáo chính thức trước hội đồng, chỉ cần thực hiện quy trình sau:
 
-## 13. Dọn dẹp để tránh phát sinh phí
-
+### Bước 1: Cấu hình tài khoản AWS CLI
 ```bash
-sam delete --stack-name officehub     # nếu dùng SAM
-aws s3 rm s3://<bucket-name> --recursive
+aws configure
+# Nhập AWS Access Key ID, Secret Access Key, Region: ap-southeast-1
+aws sts get-caller-identity
 ```
 
-Kiểm tra lại Console: Lambda, DynamoDB, API Gateway, CloudFront, Step Functions, SQS, SNS, CloudWatch Log groups. Đặt thời hạn lưu log (retention) 7–14 ngày để tránh tốn dung lượng.
+### Bước 2: Build & Deploy với AWS SAM
+```bash
+sam build
+sam deploy --guided --stack-name officehub-prod --region ap-southeast-1
+```
+SAM CLI sẽ tự động:
+1. Tạo 23 bảng DynamoDB kèm GSI và kích hoạt TTL.
+2. Đóng gói và upload toàn bộ Lambda functions bằng Python 3.12.
+3. Tạo máy trạng thái Step Functions Standard `CheckoutSaga`.
+4. Tạo API Gateway HTTP API kèm JWT Authorizer.
+5. Tạo hàng đợi SQS DLQ và SNS Topic cảnh báo email.
+6. Thiết lập Amazon EventBridge Custom Event Bus.
 
-## 14. Lỗi thường gặp
+### Bước 3: Nạp dữ liệu mẫu lên Cloud
+```bash
+python seed/seed.py --prefix oh-dev- --region ap-southeast-1
+```
 
-| Triệu chứng | Nguyên nhân hay gặp | Cách xử lý |
-|---|---|---|
-| `401` từ API | Sai issuer hoặc audience trong Authorizer | Đối chiếu `UserPoolId`, `ClientId` |
-| `AccessDeniedException` ở Lambda | IAM role thiếu quyền bảng/GSI | Thêm `dynamodb:*` cho bảng và `/index/*` |
-| Saga lỗi mà mất `orderId` ở bước bù trừ | `Catch` thiếu `ResultPath: "$.error"` | Sửa ASL theo `05-saga-asl.md` |
-| Phiếu giữ hàng không biến mất | TTL xóa trễ | Bình thường; luôn lọc `expires_at > now` và dùng job đối soát |
-| `expires_at` không có tác dụng | Dùng mili-giây thay vì giây | Dùng Unix epoch **giây** |
-| Webhook bị xử lý hai lần | Chưa lọc trùng | Dùng idempotency theo `gatewayRef` |
-| Tồn kho âm | Thiếu `ConditionExpression` | Thêm `available_qty >= :q AND version = :ver` |
+### Bước 4: Deploy Frontend lên S3 & CloudFront
+```bash
+cd web
+npm run build
+aws s3 sync dist/ s3://officehub-web-bucket/ --delete
+aws cloudfront create-invalidation --distribution-id <DISTRIBUTION_ID> --paths "/*"
+```
+
+---
+
+## 6. Chiến Lược Tối Ưu Chi Phí Đám Mây (FinOps — Dưới $0/tháng)
+
+1. **DynamoDB On-Demand**: Chỉ trả phí khi có request phát sinh, nằm trọn trong hạn mức miễn phí 25 GB.
+2. **Lambda**: Dưới 1 triệu request/tháng $\rightarrow$ Luôn miễn phí vĩnh viễn (Always Free).
+3. **Step Functions Standard**: Dưới 4.000 transition/tháng $\rightarrow$ Miễn phí (đủ cho 600 đơn hàng demo).
+4. **CloudFront & S3**: Hạn mức Free Tier 1 TB truyền dữ liệu mỗi tháng.
+5. **Dọn dẹp sau khi bảo vệ**:
+   ```bash
+   sam delete --stack-name officehub-prod
+   ```
