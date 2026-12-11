@@ -1,0 +1,24 @@
+﻿Seeded OfficeHub B2B core tables successfully:
+  - oh-dev-B2B_Companies: 4 records
+  - oh-dev-B2B_Users: 10 records
+  - oh-dev-Shops: 4 records
+  - oh-dev-Products_Catalog: 11 records
+  - oh-dev-Contract_Prices: 1 records
+  - oh-dev-RFQ_Quotes: 1 records
+  - oh-dev-Inventory_Stock: 12 records
+
+--- UNIT TEST SAGA ---
+
+test_01_asl_json_structure_valid (tests.unit.test_saga.TestCheckoutSaga.test_01_asl_json_structure_valid) ... ok
+test_02_scenario_1_happy_path_vietqr_3_shops (tests.unit.test_saga.TestCheckoutSaga.test_02_scenario_1_happy_path_vietqr_3_shops) ... ok
+test_03_scenario_2a_payment_fail_rollback_c2_c1 (tests.unit.test_saga.TestCheckoutSaga.test_03_scenario_2a_payment_fail_rollback_c2_c1) ... ok
+test_04_scenario_2b_shipping_fail_rollback_c3_c2_c1 (tests.unit.test_saga.TestCheckoutSaga.test_04_scenario_2b_shipping_fail_rollback_c3_c2_c1) ... ok
+test_05_scenario_3_idempotency_triple_click (tests.unit.test_saga.TestCheckoutSaga.test_05_scenario_3_idempotency_triple_click) ... ok
+test_06_scenario_4_concurrency_20_threads_5_toners (tests.unit.test_saga.TestCheckoutSaga.test_06_scenario_4_concurrency_20_threads_5_toners)
+20 concurrent buyers each ordering 2 TONER-HP78A (stock = 5) -> exactly 2 succeed, stock = 1, never negative. ... ok
+test_07_kyb_pending_company_blocked_at_t0 (tests.unit.test_saga.TestCheckoutSaga.test_07_kyb_pending_company_blocked_at_t0) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.052s
+
+OK
