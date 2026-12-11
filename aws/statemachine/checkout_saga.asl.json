@@ -1,0 +1,382 @@
+{
+  "Comment": "OfficeHub B2B Enterprise — Checkout Saga Orchestration (T0-T5, C3-C1, DLQ)",
+  "StartAt": "ValidateOrderInput",
+  "States": {
+    "ValidateOrderInput": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${ValidateOrderFn}",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "validated.$": "$.Payload"
+      },
+      "ResultPath": "$.validate",
+      "Retry": [
+        {
+          "ErrorEquals": ["ValidationError", "CompanySuspendedError"],
+          "MaxAttempts": 0
+        },
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException",
+            "States.Timeout"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0,
+          "MaxDelaySeconds": 8,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.DataLimitExceeded", "States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "FailValidation"
+        }
+      ],
+      "Next": "CreatePendingOrder"
+    },
+    "CreatePendingOrder": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${CreatePendingOrderFn}",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "status.$": "$.Payload.status"
+      },
+      "ResultPath": "$.pendingOrder",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "States.Timeout"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0,
+          "MaxDelaySeconds": 8,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.DataLimitExceeded", "States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "FailCreateOrder"
+        }
+      ],
+      "Next": "HoldInventoryItems"
+    },
+    "HoldInventoryItems": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${HoldInventoryFn}",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "reservationIds.$": "$.Payload.reservationIds"
+      },
+      "ResultPath": "$.hold",
+      "Retry": [
+        {
+          "ErrorEquals": ["OutOfStockError", "OptimisticLockConflict", "SimulatedHoldError"],
+          "MaxAttempts": 0
+        },
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "States.Timeout"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0,
+          "MaxDelaySeconds": 8,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.DataLimitExceeded", "States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "CancelOrder"
+        }
+      ],
+      "Next": "PaymentRouter"
+    },
+    "PaymentRouter": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.paymentMethod",
+          "StringEquals": "VIETQR",
+          "Next": "WaitOnlinePayment"
+        }
+      ],
+      "Default": "ProcessPaymentOrCredit"
+    },
+    "WaitOnlinePayment": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {
+        "FunctionName": "${ProcessPaymentFn}",
+        "Payload": {
+          "orderId.$": "$.orderId",
+          "sagaId.$": "$.sagaId",
+          "companyId.$": "$.companyId",
+          "paymentMethod.$": "$.paymentMethod",
+          "totalAmount.$": "$.validate.validated.grandTotal",
+          "taskToken.$": "$$.Task.Token"
+        }
+      },
+      "TimeoutSeconds": 900,
+      "ResultPath": "$.payment",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.Timeout", "States.DataLimitExceeded", "States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "ReleaseInventoryHold"
+        }
+      ],
+      "Next": "CreateShipmentOrders"
+    },
+    "ProcessPaymentOrCredit": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${ProcessPaymentFn}",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "txnId.$": "$.Payload.txnId",
+        "status.$": "$.Payload.status"
+      },
+      "ResultPath": "$.payment",
+      "Retry": [
+        {
+          "ErrorEquals": ["CreditLimitExceededError", "PaymentDeclinedError", "SimulatedPayError"],
+          "MaxAttempts": 0
+        },
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "States.Timeout"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0,
+          "MaxDelaySeconds": 8,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.DataLimitExceeded", "States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "ReleaseInventoryHold"
+        }
+      ],
+      "Next": "CreateShipmentOrders"
+    },
+    "CreateShipmentOrders": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${CreateShipmentFn}",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "shipmentIds.$": "$.Payload.shipmentIds"
+      },
+      "ResultPath": "$.shipments",
+      "Retry": [
+        {
+          "ErrorEquals": ["ShippingUnavailableError", "SimulatedShipError"],
+          "MaxAttempts": 0
+        },
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "States.Timeout"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0,
+          "MaxDelaySeconds": 8,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.DataLimitExceeded", "States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "RefundOrUnlockCredit"
+        }
+      ],
+      "Next": "ConfirmOrderAndNotify"
+    },
+    "ConfirmOrderAndNotify": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${ConfirmOrderFn}",
+        "Payload.$": "$"
+      },
+      "ResultPath": "$.confirm",
+      "Retry": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 5,
+          "BackoffRate": 2.0,
+          "MaxDelaySeconds": 30,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "NotifyViaDLQ"
+        }
+      ],
+      "End": true
+    },
+    "NotifyViaDLQ": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sqs:sendMessage",
+      "Parameters": {
+        "QueueUrl": "${NotifyDlqUrl}",
+        "MessageBody.$": "States.JsonToString($)"
+      },
+      "End": true
+    },
+    "RefundOrUnlockCredit": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${RefundOrUnlockFn}",
+        "Payload.$": "$"
+      },
+      "ResultPath": "$.c3",
+      "Retry": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 4,
+          "BackoffRate": 2.0,
+          "MaxDelaySeconds": 20,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.compError",
+          "Next": "MarkManualRecovery"
+        }
+      ],
+      "Next": "ReleaseInventoryHold"
+    },
+    "ReleaseInventoryHold": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${ReleaseHoldFn}",
+        "Payload.$": "$"
+      },
+      "ResultPath": "$.c2",
+      "Retry": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 4,
+          "BackoffRate": 2.0,
+          "MaxDelaySeconds": 20,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.compError",
+          "Next": "MarkManualRecovery"
+        }
+      ],
+      "Next": "CancelOrder"
+    },
+    "CancelOrder": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${CancelOrderFn}",
+        "Payload.$": "$"
+      },
+      "ResultPath": "$.c1",
+      "Retry": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 4,
+          "BackoffRate": 2.0,
+          "MaxDelaySeconds": 20,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.compError",
+          "Next": "MarkManualRecovery"
+        }
+      ],
+      "Next": "SagaFailed"
+    },
+    "MarkManualRecovery": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sqs:sendMessage",
+      "Parameters": {
+        "QueueUrl": "${RecoveryDlqUrl}",
+        "MessageBody.$": "States.JsonToString($)"
+      },
+      "ResultPath": "$.dlq",
+      "Next": "ManualRecoveryFail"
+    },
+    "SagaFailed": {
+      "Type": "Fail",
+      "Error": "SagaCompensated",
+      "Cause": "Order cancelled after compensation"
+    },
+    "ManualRecoveryFail": {
+      "Type": "Fail",
+      "Error": "ManualRecoveryRequired",
+      "Cause": "Compensation failed, sent to SQS DLQ"
+    },
+    "FailValidation": {
+      "Type": "Fail",
+      "Error": "ValidationFailed",
+      "Cause": "Input validation failed"
+    },
+    "FailCreateOrder": {
+      "Type": "Fail",
+      "Error": "CreateOrderFailed",
+      "Cause": "Could not create pending order"
+    }
+  }
+}
