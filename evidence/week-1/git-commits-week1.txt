@@ -1,0 +1,91 @@
+﻿bc1661a | 2026-12-11 08:23:03 +0700 | Chau Minh Phat | SV Châu Minh Phát (24110294) - Phần A: Xây dựng Saga Orchestration (file ASL và 9 hàm xử lý thuận/bù trừ)
+
+ aws/statemachine/checkout_saga.asl.json | 382 +++++++++++++++++++++++++++++
+ backend/saga/__init__.py                |   1 +
+ backend/saga/c1_cancel_order.py         |  89 +++++++
+ backend/saga/c2_release_hold.py         |  65 +++++
+ backend/saga/c3_refund_or_unlock.py     |  90 +++++++
+ backend/saga/errors.py                  |  69 ++++++
+ backend/saga/logger.py                  |  58 +++++
+ backend/saga/orchestrator.py            | 418 ++++++++++++++++++++++++++++++++
+ backend/saga/t0_validate_order.py       |  75 ++++++
+ backend/saga/t1_create_pending_order.py |  78 ++++++
+ backend/saga/t2_hold_inventory.py       | 135 +++++++++++
+ backend/saga/t3_process_payment.py      | 180 ++++++++++++++
+ backend/saga/t4_create_shipments.py     |  68 ++++++
+ backend/saga/t5_confirm_notify.py       | 130 ++++++++++
+ 14 files changed, 1838 insertions(+)
+b7a17c3 | 2026-12-11 08:23:03 +0700 | Chau Minh Phat | SV Châu Minh Phát (24110294) - Phần A: Kiểm tra MOQ, tính giá 4 bậc, giỏ hàng đa shop, VietQR động và Idempotency
+
+ backend/common/idempotency.py |  88 ++++++++++++++
+ backend/common/moq.py         |  93 +++++++++++++++
+ backend/common/pricing.py     | 263 ++++++++++++++++++++++++++++++++++++++++++
+ backend/common/vietqr.py      |  60 ++++++++++
+ 4 files changed, 504 insertions(+)
+a7f3dad | 2026-12-11 08:23:03 +0700 | Chau Minh Phat | SV Châu Minh Phát (24110294) - Phần A: Dựng 12 bảng DynamoDB, khóa lạc quan chống âm kho và dữ liệu mẫu 3 shop
+
+ backend/__init__.py             |   1 +
+ backend/common/__init__.py      |   1 +
+ backend/common/db.py            | 357 ++++++++++++++++++++++++++++++
+ backend/common/runtime_state.py |  16 ++
+ backend/database/__init__.py    |   1 +
+ backend/database/seed.py        | 479 ++++++++++++++++++++++++++++++++++++++++
+ requirements.txt                |   7 +
+ 7 files changed, 862 insertions(+)
+
+========================================
+
+bb7c8a8 | 2026-12-02 19:55:19 +0700 | TLuon | feat(person-b): complete backend Phases B0-B3 (foundation, vouchers, wallet, flash-sales, tenders, chat, reviews/tickets, AI copilot, analytics, admin) with 46 passing unit tests
+
+ .env.example                       |   24 +
+ .gitignore                         |    7 +
+ backend/__init__.py                |    1 +
+ backend/api/__init__.py            |   43 +
+ backend/api/admin.py               |  291 ++++
+ backend/api/ai_copilot.py          |  646 +++++++++
+ backend/api/analytics.py           |  239 ++++
+ backend/api/chat.py                |  267 ++++
+ backend/api/flash_sales.py         |  221 +++
+ backend/api/reviews_tickets.py     |  446 ++++++
+ backend/api/tenders.py             |  364 +++++
+ backend/api/vouchers.py            |  315 +++++
+ backend/api/wallet.py              |  362 +++++
+ backend/common/__init__.py         |   39 +
+ backend/common/authz.py            |  221 +++
+ backend/common/config.py           |   54 +
+ backend/common/contracts.py        |  335 +++++
+ backend/common/errors.py           |  117 ++
+ backend/database/__init__.py       |   35 +
+ backend/database/client.py         |  655 +++++++++
+ backend/database/redis_client.py   |  182 +++
+ backend/database/seed.py           |  830 +++++++++++
+ backend/database/tables.py         |  177 +++
+ backend/local_runner.py            |  166 +++
+ backend/requirements.txt           |   17 +
+ docker-compose.local.yml           |    9 +
+ frontend/index.html                |   12 +
+ frontend/package-lock.json         | 2750 ++++++++++++++++++++++++++++++++++++
+ frontend/package.json              |   28 +
+ frontend/postcss.config.js         |    6 +
+ frontend/src/App.tsx               |   12 +
+ frontend/src/index.css             |    3 +
+ frontend/src/main.tsx              |   10 +
+ frontend/tailwind.config.js        |    8 +
+ frontend/tsconfig.json             |   17 +
+ frontend/vite.config.ts            |   15 +
+ tests/unit/test_admin.py           |  174 +++
+ tests/unit/test_ai_copilot.py      |  157 ++
+ tests/unit/test_analytics.py       |  121 ++
+ tests/unit/test_chat.py            |  146 ++
+ tests/unit/test_flash_sales.py     |  189 +++
+ tests/unit/test_foundation.py      |  480 +++++++
+ tests/unit/test_reviews_tickets.py |  240 ++++
+ tests/unit/test_tenders.py         |  194 +++
+ tests/unit/test_vouchers.py        |  330 +++++
+ tests/unit/test_wallet.py          |  219 +++
+ v.docs/B/B0.md                     |  149 ++
+ v.docs/B/B1.md                     |  203 +++
+ v.docs/B/B2.md                     |  176 +++
+ v.docs/B/B3.md                     |  162 +++
+ v.docs/B/planB.md                  |  273 ++++
+ 51 files changed, 12137 insertions(+)
