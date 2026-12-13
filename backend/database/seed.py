@@ -13,6 +13,7 @@ from typing import Any
 
 from backend.database.client import BaseDatabaseClient, get_db
 from backend.database.redis_client import CacheClient, get_cache
+from backend.database.seed_person_a import VIETQR_CONFIG
 
 
 def _build_platform_vouchers(now: int) -> list[dict[str, Any]]:
@@ -732,13 +733,19 @@ def _build_parquet_orders_history() -> list[dict[str, Any]]:
 
 
 def seed_all(
+    legacy_db: Any = None,
     *,
     reset: bool = False,
     db: BaseDatabaseClient | None = None,
     cache: CacheClient | None = None,
 ) -> dict[str, int]:
-    """Seed all Person B tables and minimal local reference tables idempotently."""
-    client = db or get_db()
+    """Seed all Person B tables (or Person A InMemoryDynamoStore when passed positionally)."""
+    if legacy_db is not None and not isinstance(legacy_db, BaseDatabaseClient):
+        from backend.database.seed_person_a import seed_all as seed_person_a_all
+
+        return seed_person_a_all(legacy_db, reset=reset)
+
+    client = db or legacy_db or get_db()
     cache_client = cache or get_cache()
     now = int(time.time())
 
@@ -794,6 +801,11 @@ def seed_all(
     for row in parquet_rows:
         client.upsert_parquet_order(row)
     counts["parquet_orders"] = len(parquet_rows)
+
+    if db is None:
+        from backend.database.seed_person_a import seed_all as seed_person_a_all
+
+        seed_person_a_all(reset=reset)
 
     return counts
 
