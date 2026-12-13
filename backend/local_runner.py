@@ -25,6 +25,7 @@ from backend.api import (
     vouchers_router,
     wallet_router,
     wire_phase_b1_contracts,
+    wire_phase_b4_event_handlers,
 )
 from backend.common.authz import DEMO_USERS, CurrentUser, get_current_user
 from backend.common.config import get_settings
@@ -136,6 +137,7 @@ def create_app() -> FastAPI:
     # === PERSON B ROUTERS (All 9 routers mounted across Phases B1..B3) ===
     # ==================================================================
     wire_phase_b1_contracts()
+    wire_phase_b4_event_handlers()
     app.include_router(vouchers_router)
     app.include_router(wallet_router)
     app.include_router(flash_sales_router)

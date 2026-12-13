@@ -1,0 +1,547 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  OfficeHub B2B Enterprise — AWS Serverless Infrastructure as Code (Person B Advanced Cloud Stack
+  + Reserved Integration Section for Person A Saga & Core Tables).
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - prod
+    Description: Deployment stage prefix for DynamoDB tables and cloud resources.
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional email address subscribed to Amazon SNS operational alerts.
+  EnablePaidAddons:
+    Type: String
+    Default: "false"
+    AllowedValues:
+      - "true"
+      - "false"
+    Description: Set true only during live defense/demo to provision paid add-ons (WAFv2 & CloudWatch Dashboard).
+
+Conditions:
+  CreatePaidAddons: !Equals [!Ref EnablePaidAddons, "true"]
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 15
+    MemorySize: 256
+    Environment:
+      Variables:
+        APP_ENV: aws
+        DEMO_MODE: "true"
+        TABLE_PREFIX: !Sub "oh-${Stage}-"
+        EVENT_BUS_NAME: !Ref OfficeHubEventBus
+        ALERT_SNS_TOPIC_ARN: !Ref OfficeHubAlertTopic
+        ATHENA_DATABASE: !Sub "officehub_datalake_${Stage}"
+        ATHENA_WORKGROUP: !Ref OfficeHubAthenaWorkGroup
+        ATHENA_OUTPUT_S3: !Sub "s3://${OfficeHubAthenaResultsBucket}/results/"
+
+Resources:
+  # ============================================================================
+  # === PERSON B RESOURCES — SECURITY, EVENT-DRIVEN, DATA LAKE & 11 TABLES ===
+  # ============================================================================
+
+  OfficeHubDataKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: KMS Customer Managed Key for encrypting OfficeHub B2B financial DynamoDB tables & S3 Data Lake
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: EnableRootAccountPermissions
+            Effect: Allow
+            Principal:
+              AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root"
+            Action: "kms:*"
+            Resource: "*"
+
+  OfficeHubWebhookSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub "officehub/${Stage}/vietqr-webhook-secret"
+      Description: Secret key used to verify VietQR bank webhook signatures
+      GenerateSecretString:
+        SecretStringTemplate: '{"provider":"vietqr"}'
+        GenerateStringKey: "webhookSecret"
+        PasswordLength: 32
+        ExcludePunctuation: true
+
+  OfficeHubEventBus:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: !Sub "officehub-events-${Stage}"
+
+  OfficeHubAlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub "officehub-alerts-${Stage}"
+
+  OfficeHubAlertEmailSub:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref OfficeHubAlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  # ----------------------------------------------------------------------------
+  # 11 DynamoDB Tables Owned by Person B (On-Demand + PITR 35d + KMS + Streams)
+  # ----------------------------------------------------------------------------
+  PlatformVouchersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-Platform_Vouchers"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId: !Ref OfficeHubDataKey
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  ShopVouchersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-Shop_Vouchers"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId: !Ref OfficeHubDataKey
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  CustomerWalletsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-Customer_Wallets"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId: !Ref OfficeHubDataKey
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  WalletTransactionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-Wallet_Transactions"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId: !Ref OfficeHubDataKey
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  FlashSaleCampaignsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-Flash_Sale_Campaigns"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId: !Ref OfficeHubDataKey
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  B2BTendersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-B2B_Tenders"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId: !Ref OfficeHubDataKey
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  TenderBidsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-Tender_Bids"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId: !Ref OfficeHubDataKey
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  ChatMessagesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-Chat_Messages"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId: !Ref OfficeHubDataKey
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  SupportTicketsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-Support_Tickets"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId: !Ref OfficeHubDataKey
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  CustomerBehaviorEventsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-Customer_Behavior_Events"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: ttl_retention
+        Enabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId: !Ref OfficeHubDataKey
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  IdempotencyRecordsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-Idempotency_Records"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: sort_key
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+        - AttributeName: sort_key
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expiration
+        Enabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId: !Ref OfficeHubDataKey
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  # ----------------------------------------------------------------------------
+  # EventBridge Contract C3 Subscriber Lambda
+  # ----------------------------------------------------------------------------
+  OrderConfirmedSubscriberFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "officehub-order-confirmed-sub-${Stage}"
+      CodeUri: ..
+      Handler: backend.api.event_handlers.lambda_handler
+      Description: Subscribes to officehub.order.confirmed -> Loyalty Points, CDP 90d TTL, SNS alert
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CustomerWalletsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CustomerBehaviorEventsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref IdempotencyRecordsTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt OfficeHubAlertTopic.TopicName
+        - KMSDecryptPolicy:
+            KeyId: !Ref OfficeHubDataKey
+      Events:
+        OrderConfirmedEvent:
+          Type: EventBridgeRule
+          Properties:
+            EventBusName: !Ref OfficeHubEventBus
+            Pattern:
+              source:
+                - officehub.marketplace
+              detail-type:
+                - officehub.order.confirmed
+
+  # ----------------------------------------------------------------------------
+  # Serverless Data Lake (S3 + Glue Catalog + Amazon Athena)
+  # ----------------------------------------------------------------------------
+  OfficeHubDataLakeBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "officehub-${Stage}-datalake-${AWS::AccountId}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !Ref OfficeHubDataKey
+
+  OfficeHubAthenaResultsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "officehub-${Stage}-athena-results-${AWS::AccountId}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireAthenaTempResults
+            Status: Enabled
+            ExpirationInDays: 7
+
+  OfficeHubGlueDatabase:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: !Sub "officehub_datalake_${Stage}"
+        Description: Glue catalog database for OfficeHub S3 Parquet Data Lake
+
+  OfficeHubAthenaWorkGroup:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: !Sub "officehub-wg-${Stage}"
+      State: ENABLED
+      WorkGroupConfiguration:
+        ResultConfiguration:
+          OutputLocation: !Sub "s3://${OfficeHubAthenaResultsBucket}/results/"
+
+  # ----------------------------------------------------------------------------
+  # Paid Add-ons (Provisioned only when EnablePaidAddons=true for live defense)
+  # ----------------------------------------------------------------------------
+  OfficeHubWebACL:
+    Type: AWS::WAFv2::WebACL
+    Condition: CreatePaidAddons
+    Properties:
+      Name: !Sub "OfficeHub-Edge-WAF-${Stage}"
+      Scope: REGIONAL
+      DefaultAction:
+        Allow: {}
+      VisibilityConfig:
+        SampledRequestsEnabled: true
+        CloudWatchMetricsEnabled: true
+        MetricName: !Sub "OfficeHubEdgeWAF-${Stage}"
+      Rules:
+        - Name: FlashSaleRateLimitRule
+          Priority: 1
+          Action:
+            Block: {}
+          Statement:
+            RateBasedStatement:
+              Limit: 100
+              AggregateKeyType: IP
+          VisibilityConfig:
+            SampledRequestsEnabled: true
+            CloudWatchMetricsEnabled: true
+            MetricName: FlashSaleRateLimitRule
+        - Name: AWSManagedRulesCommonRuleSet
+          Priority: 2
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesCommonRuleSet
+          VisibilityConfig:
+            SampledRequestsEnabled: true
+            CloudWatchMetricsEnabled: true
+            MetricName: AWSManagedRulesCommonRuleSet
+        - Name: AWSManagedRulesSQLiRuleSet
+          Priority: 3
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesSQLiRuleSet
+          VisibilityConfig:
+            SampledRequestsEnabled: true
+            CloudWatchMetricsEnabled: true
+            MetricName: AWSManagedRulesSQLiRuleSet
+
+  OfficeHubOperationsDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Condition: CreatePaidAddons
+    Properties:
+      DashboardName: !Sub "OfficeHub-Operations-${Stage}"
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {
+              "type": "metric",
+              "x": 0, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "title": "Lambda & EventBridge Subscriber (${Stage})",
+                "region": "${AWS::Region}",
+                "metrics": [
+                  ["AWS/Lambda", "Invocations", "FunctionName", "officehub-order-confirmed-sub-${Stage}"],
+                  ["AWS/Lambda", "Errors", "FunctionName", "officehub-order-confirmed-sub-${Stage}"]
+                ]
+              }
+            }
+          ]
+        }
+
+  # ============================================================================
+  # === PERSON A RESOURCES (RESERVED) ===
+  # ============================================================================
+  # Reserved for Person A:
+  # - 12 DynamoDB Core Tables (B2B_Companies, B2B_Users, Shops, Products_Catalog,
+  #   Contract_Prices, RFQ_Quotes, Inventory_Stock, Inventory_Reservations,
+  #   B2B_Orders, B2B_Order_Items, Payment_Transactions, Saga_Execution_Logs)
+  # - AWS Step Functions Standard State Machine (CheckoutSaga -> aws/statemachine/checkout_saga.asl.json)
+  # - 9 Saga Lambdas (T0..T5, C3..C1) + SQS DLQ (MANUAL_RECOVERY_REQUIRED)
+
+Outputs:
+  EventBusName:
+    Value: !Ref OfficeHubEventBus
+  AlertTopicArn:
+    Value: !Ref OfficeHubAlertTopic
+  DataLakeBucketName:
+    Value: !Ref OfficeHubDataLakeBucket
+  AthenaWorkGroupName:
+    Value: !Ref OfficeHubAthenaWorkGroup
+  DataKmsKeyId:
+    Value: !Ref OfficeHubDataKey

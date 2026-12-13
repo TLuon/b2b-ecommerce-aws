@@ -188,8 +188,10 @@ _local_event_handlers: dict[str, list[LocalEventHandlerFn]] = {}
 
 
 def register_local_event_handler(detail_type: str, handler: LocalEventHandlerFn) -> None:
-    """Subscribe a local handler to an EventBridge detail_type for offline execution."""
-    _local_event_handlers.setdefault(detail_type, []).append(handler)
+    """Subscribe a local handler to an EventBridge detail_type idempotently."""
+    handlers = _local_event_handlers.setdefault(detail_type, [])
+    if handler not in handlers:
+        handlers.append(handler)
 
 
 def clear_local_event_handlers() -> None:

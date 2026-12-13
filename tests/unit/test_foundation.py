@@ -351,7 +351,8 @@ def test_local_runner_rbac_kyb_and_contracts(isolated_env):
         total_amount=5_000_000,
     )
     pub = publish_event("officehub.order.confirmed", evt.model_dump())
-    assert pub["handlersInvoked"] == 1
+    assert pub["handlersInvoked"] >= 1
+    assert len(received) == 1
     assert received[0][1]["order_id"] == "O-20261201-0001"
 
     # Contract C4 (Tender->Order stub + shared FAULT_INJECT flag)

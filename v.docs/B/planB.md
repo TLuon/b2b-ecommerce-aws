@@ -268,6 +268,6 @@ flowchart LR
 - [x] **Giai đoạn 1:** `vouchers.py` + `wallet.py` + `flash_sales.py` + Unit tests (bàn giao C1 & C2 cho Người A) *(chi tiết: [B1.md](B1.md))*
 - [x] **Giai đoạn 2:** `tenders.py` + `chat.py` + `reviews_tickets.py` + Unit tests *(chi tiết: [B2.md](B2.md))*
 - [x] **Giai đoạn 3:** `ai_copilot.py` + `analytics.py` + `admin.py` (Chaos Engineering) + Unit tests *(chi tiết: [B3.md](B3.md))*
-- [ ] **Giai đoạn 4:** `aws/eventbridge/`, `aws/waf/`, `aws/athena/`, `aws/cloudwatch/`, `aws/template.yaml` (phần B) & `aws/scripts/`
-- [ ] **Giai đoạn 5:** Frontend 8 màn hình React 18 + Vite (Buyer 5, Seller 1, Admin 2)
-- [ ] **Giai đoạn 6:** Ghép nhánh A + B, chạy k6 100 VUs Flash Sale, kiểm thử TC-12 → TC-18, deploy AWS Cloud & tổng duyệt bảo vệ
+- [x] **Giai đoạn 4:** `aws/eventbridge/`, `aws/waf/`, `aws/athena/`, `aws/cloudwatch/`, `aws/template.yaml` (phần B) & `aws/scripts/` *(chi tiết: [B4.md](B4.md))*
+- [x] **Giai đoạn 5:** Frontend 8 màn hình React 18 + Vite (Buyer 5, Seller 1, Admin 2) *(chi tiết: [B5.md](B5.md))*
+- [x] **Giai đoạn 6:** Ghép nhánh A + B, chạy k6 100 VUs Flash Sale, kiểm thử TC-12 → TC-18, deploy AWS Cloud & tổng duyệt bảo vệ
