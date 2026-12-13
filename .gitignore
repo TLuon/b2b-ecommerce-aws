@@ -21,6 +21,13 @@ dist/
 .env
 .env.local
 
+# Local Databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
 # Operating System
 .DS_Store
 Thumbs.db

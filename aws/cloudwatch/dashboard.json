@@ -1,0 +1,109 @@
+{
+  "DashboardName": "OfficeHub-Operations",
+  "widgets": [
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 0,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "API Gateway HTTP API — Requests, 4XX/5XX & Latency",
+        "region": "ap-southeast-1",
+        "stat": "Sum",
+        "period": 60,
+        "metrics": [
+          ["AWS/ApiGateway", "Count", { "label": "Total Requests" }],
+          ["AWS/ApiGateway", "4xx", { "label": "4XX Errors" }],
+          ["AWS/ApiGateway", "5xx", { "label": "5XX Errors" }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 8,
+      "y": 0,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Step Functions CheckoutSaga (Person A) — Succeeded vs Failed",
+        "region": "ap-southeast-1",
+        "stat": "Sum",
+        "period": 60,
+        "metrics": [
+          ["AWS/States", "ExecutionsSucceeded", { "label": "Saga Succeeded" }],
+          ["AWS/States", "ExecutionsFailed", { "label": "Saga Compensated/Failed" }],
+          ["AWS/States", "ExecutionsTimedOut", { "label": "Saga TimedOut" }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 16,
+      "y": 0,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Lambda Compute (Person B API & EventBridge Subscriber)",
+        "region": "ap-southeast-1",
+        "stat": "Sum",
+        "period": 60,
+        "metrics": [
+          ["AWS/Lambda", "Invocations", { "label": "Invocations" }],
+          ["AWS/Lambda", "Errors", { "label": "Errors" }],
+          ["AWS/Lambda", "Throttles", { "label": "Throttles" }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 6,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "DynamoDB (11 Person B Tables) — Throttled Requests",
+        "region": "ap-southeast-1",
+        "stat": "Sum",
+        "period": 60,
+        "metrics": [
+          ["AWS/DynamoDB", "ReadThrottleEvents", { "label": "Read Throttles" }],
+          ["AWS/DynamoDB", "WriteThrottleEvents", { "label": "Write Throttles" }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 8,
+      "y": 6,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "SQS Dead-Letter Queue (MANUAL_RECOVERY_REQUIRED)",
+        "region": "ap-southeast-1",
+        "stat": "Maximum",
+        "period": 60,
+        "metrics": [
+          ["AWS/SQS", "ApproximateNumberOfMessagesVisible", { "label": "DLQ Visible Messages" }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 16,
+      "y": 6,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "AWS WAFv2 — Allowed vs Blocked Bot Requests (Flash Sale)",
+        "region": "ap-southeast-1",
+        "stat": "Sum",
+        "period": 60,
+        "metrics": [
+          ["AWS/WAFV2", "AllowedRequests", "WebACL", "OfficeHub-Edge-WAF", { "label": "Allowed" }],
+          ["AWS/WAFV2", "BlockedRequests", "WebACL", "OfficeHub-Edge-WAF", { "label": "Blocked" }]
+        ]
+      }
+    }
+  ]
+}

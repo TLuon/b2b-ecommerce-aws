@@ -1,0 +1,18 @@
+{
+  "Name": "officehub-order-confirmed-rule",
+  "Description": "Routes officehub.order.confirmed events from Person A Saga T5 to Person B Loyalty, CDP, Data Lake, and SNS subscriber.",
+  "EventBusName": "officehub-events",
+  "State": "ENABLED",
+  "EventPattern": {
+    "source": ["officehub.marketplace"],
+    "detail-type": ["officehub.order.confirmed"]
+  },
+  "SampleDetail": {
+    "order_id": "O-20261213-0001",
+    "company_id": "COMP-001",
+    "shop_ids": ["SHOP-ANPHAT", "SHOP-MINHLONG"],
+    "total_amount": 15000000,
+    "payment_method": "VIETQR",
+    "confirmed_at": 1797162000
+  }
+}

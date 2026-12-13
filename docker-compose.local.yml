@@ -1,0 +1,9 @@
+# Optional local Redis 7 for testing Flash Sale (< 2ms) & catalog caching on localhost:6379
+# Run: docker compose -f docker-compose.local.yml up -d
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: officehub-redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
