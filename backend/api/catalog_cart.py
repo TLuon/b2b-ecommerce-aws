@@ -106,10 +106,18 @@ def list_products(
     Automatically hides products belonging to SUSPENDED shops (FR-11).
     """
     db = get_db()
-    active_shops = {
-        s["shop_id"]: s for s in db.scan("Shops") if s.get("status") == "ACTIVE"
-    }
-    products = db.scan("Products_Catalog")
+    from backend.api.flash_sales import get_or_set_products_cache
+
+    def _load_active_catalog() -> Dict[str, Any]:
+        shops = {
+            s["shop_id"]: s for s in db.scan("Shops") if s.get("status") == "ACTIVE"
+        }
+        prods = db.scan("Products_Catalog")
+        return {"shops": shops, "products": prods}
+
+    cached, _cache_hit, _cache_ms = get_or_set_products_cache("active_catalog", _load_active_catalog)
+    active_shops = cached["shops"]
+    products = cached["products"]
     results: List[Dict[str, Any]] = []
 
     q_lower = search.strip().lower() if search else None

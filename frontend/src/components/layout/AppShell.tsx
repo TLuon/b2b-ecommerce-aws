@@ -4,12 +4,16 @@ import {
   Activity,
   Award,
   Building2,
+  ClipboardCheck,
   Flame,
   Gavel,
   MessageSquareWarning,
+  Package,
   ShieldCheck,
+  ShoppingBag,
   ShoppingCart,
   Store,
+  Truck,
   Wallet,
 } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
@@ -42,6 +46,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   const buyerLinks = [
     { to: '/', label: 'Flash Sale & AI Copilot', icon: Flame },
+    { to: '/catalog', label: 'Danh Mục B2B', icon: ShoppingBag },
+    { to: '/storefront', label: 'Gian Hàng Shop', icon: Package },
+    { to: '/cart', label: 'Giỏ Hàng & Checkout', icon: ShoppingCart },
+    { to: '/purchase-requests', label: 'Duyệt PR', icon: ClipboardCheck },
     { to: '/wallet', label: 'Ví Sàn & Điểm Thưởng', icon: Wallet },
     { to: '/tenders', label: 'Đấu Thầu Ngược B2B', icon: Gavel },
     { to: '/post-sale', label: 'Hậu Mãi & Khiếu Nại', icon: MessageSquareWarning },
@@ -49,6 +57,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   const sellerLinks = [
     { to: '/seller', label: 'Shop: Voucher, Thầu & Khiếu Nại', icon: Store },
+    { to: '/seller/orders', label: 'Shop: Đơn Hàng & Giao Vận', icon: Truck },
   ];
 
   const adminLinks = [
@@ -92,13 +101,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </NavLink>
             )}
 
-            <div
-              className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
-              title="Giỏ hàng đa shop dùng chung (A <-> B)"
+            <NavLink
+              to="/cart"
+              className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-orange-50 hover:border-orange-300"
+              title="Mở Giỏ hàng đa shop dùng chung (A <-> B)"
             >
               <ShoppingCart className="h-3.5 w-3.5 text-orange-600" />
               <span>Giỏ ({cartItems.length} SKU / {totalCartQty} sp)</span>
-            </div>
+            </NavLink>
 
             <RoleSwitcher />
           </div>

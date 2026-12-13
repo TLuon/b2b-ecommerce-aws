@@ -805,7 +805,7 @@ def seed_all(
     if db is None:
         from backend.database.seed_person_a import seed_all as seed_person_a_all
 
-        seed_person_a_all(reset=reset)
+        seed_person_a_all(reset=False)
 
     return counts
 

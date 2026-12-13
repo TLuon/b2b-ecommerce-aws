@@ -188,10 +188,12 @@ def create_app() -> FastAPI:
     @app.get("/api/v1/admin/demo/fault-injection", tags=["Admin Demo"])
     def get_fault_injection_status() -> dict[str, Any]:
         """Retrieve current Chaos Engineering flags and Person B fault mode."""
+        mode = get_fault_injection()
         return {
             "faults": FAULT_INJECTION_STATE,
-            "mode": get_fault_injection(),
-            "faultInject": get_fault_injection(),
+            "mode": mode,
+            "availableModes": ["NONE", "HOLD_FAIL", "PAYMENT_FAIL", "SHIPPING_FAIL"],
+            "faultInject": mode,
         }
 
     @app.post("/api/v1/admin/demo/fault-injection", tags=["Admin Demo"])

@@ -1,0 +1,269 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-09-31
+Description: OfficeHub B2B Enterprise - Person A Core DynamoDB Tables & 9 Saga Lambdas
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+  DataKmsKeyArn:
+    Type: String
+
+Globals:
+  Function:
+    Runtime: python3.10
+    Timeout: 20
+    MemorySize: 256
+    CodeUri: ../
+    Environment:
+      Variables:
+        IS_LOCAL: 'false'
+        TABLE_PREFIX: !Sub 'oh-${Stage}-'
+
+Resources:
+  B2BCompaniesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'oh-${Stage}-B2B_Companies'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId: !Ref DataKmsKeyArn
+
+  B2BUsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'oh-${Stage}-B2B_Users'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  ShopsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'oh-${Stage}-Shops'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  ProductsCatalogTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'oh-${Stage}-Products_Catalog'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  ContractPricesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'oh-${Stage}-Contract_Prices'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  RfqQuotesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'oh-${Stage}-RFQ_Quotes'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  InventoryStockTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'oh-${Stage}-Inventory_Stock'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  InventoryReservationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'oh-${Stage}-Inventory_Reservations'
+      BillingMode: PAY_PER_REQUEST
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  B2BOrdersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'oh-${Stage}-B2B_Orders'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  B2BOrderItemsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'oh-${Stage}-B2B_Order_Items'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  PaymentTransactionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'oh-${Stage}-Payment_Transactions'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  SagaExecutionLogsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'oh-${Stage}-Saga_Execution_Logs'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  SagaT0ValidateFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'officehub-saga-t0-${Stage}'
+      Handler: backend.saga.t0_validate_order.handler
+  SagaT1CreateOrderFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'officehub-saga-t1-${Stage}'
+      Handler: backend.saga.t1_create_pending_order.handler
+  SagaT2HoldInventoryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'officehub-saga-t2-${Stage}'
+      Handler: backend.saga.t2_hold_inventory.handler
+  SagaT3ProcessPaymentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'officehub-saga-t3-${Stage}'
+      Handler: backend.saga.t3_process_payment.handler
+  SagaT4CreateShipmentsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'officehub-saga-t4-${Stage}'
+      Handler: backend.saga.t4_create_shipments.handler
+  SagaT5ConfirmNotifyFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'officehub-saga-t5-${Stage}'
+      Handler: backend.saga.t5_confirm_notify.handler
+  SagaC3RefundUnlockFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'officehub-saga-c3-${Stage}'
+      Handler: backend.saga.c3_refund_or_unlock.handler
+  SagaC2ReleaseHoldFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'officehub-saga-c2-${Stage}'
+      Handler: backend.saga.c2_release_hold.handler
+  SagaC1CancelOrderFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'officehub-saga-c1-${Stage}'
+      Handler: backend.saga.c1_cancel_order.handler

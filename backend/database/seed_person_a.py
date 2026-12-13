@@ -1,4 +1,4 @@
-﻿"""
+"""
 Seed Data script for Person A (Core Marketplace & Cloud Transactions).
 Populates the 12 core DynamoDB tables according to v.docs/plan/07-seed-data.md:
 - 3 Active Shops + 1 Suspended Test Shop
@@ -26,11 +26,26 @@ VIETQR_CONFIG = {
 }
 
 
+def _merge_put(store: LocalDynamoDBStore, table: str, item: Dict) -> None:
+    existing = store.get_item(table, {"pk": item["pk"], "sk": item["sk"]}) or {}
+    merged = {**existing, **item}
+    if table == "Shops" and "shop_name" not in merged and "name" in merged:
+        merged["shop_name"] = merged["name"]
+    if table == "B2B_Companies" and "company_name" not in merged and "name" in merged:
+        merged["company_name"] = merged["name"]
+    store.put_item(table, merged)
+
+
 def seed_all(db: LocalDynamoDBStore | None = None, reset: bool = True) -> Dict[str, int]:
     """Populate Person A's core tables with deterministic seed data."""
     store = db or get_db()
     if reset:
+        from backend.api.flash_sales import invalidate_products_cache
+        from backend.common.runtime_state import reset_fault_injection
+
         store.clear()
+        reset_fault_injection()
+        invalidate_products_cache()
 
     now = int(time.time())
 
@@ -90,7 +105,7 @@ def seed_all(db: LocalDynamoDBStore | None = None, reset: bool = True) -> Dict[s
         },
     ]
     for shop in shops:
-        store.put_item("Shops", shop)
+        _merge_put(store, "Shops", shop)
 
     # 2. Products_Catalog (10 main SKUs + 1 suspended SKU)
     products = [
@@ -310,7 +325,7 @@ def seed_all(db: LocalDynamoDBStore | None = None, reset: bool = True) -> Dict[s
         },
     ]
     for prod in products:
-        store.put_item("Products_Catalog", prod)
+        _merge_put(store, "Products_Catalog", prod)
 
     # 3. Inventory_Stock (Optimistic Locking `version` starts at 1)
     inventory_rows = [
@@ -404,7 +419,7 @@ def seed_all(db: LocalDynamoDBStore | None = None, reset: bool = True) -> Dict[s
         },
     ]
     for comp in companies:
-        store.put_item("B2B_Companies", comp)
+        _merge_put(store, "B2B_Companies", comp)
 
     # 5. B2B_Users
     users = [

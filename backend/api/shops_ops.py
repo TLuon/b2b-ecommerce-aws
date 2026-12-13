@@ -189,9 +189,13 @@ def deliver_shipment(shop_id: str, ship_id: str, req: DeliverShipmentRequest = D
             "subtotal": subtotal,
             "vat_amount": vat_amount,
             "gross_total": total_amount,
+            "gross_amount": total_amount,
             "commission_rate": commission_rate,
             "commission_fee": commission_fee,
+            "commission_amount": commission_fee,
+            "dispute_deduction": 0,
             "net_payout": net_payout,
+            "version": 1,
             "status": "READY",
             "created_at": now,
         },
@@ -222,8 +226,209 @@ def get_shop_settlements(shop_id: str):
         "settlements": rows,
         "summary": {
             "orderCount": len(rows),
-            "totalGross": sum(int(r.get("gross_total", 0)) for r in rows),
-            "totalCommission": sum(int(r.get("commission_fee", 0)) for r in rows),
+            "totalGross": sum(int(r.get("gross_amount", r.get("gross_total", 0))) for r in rows),
+            "totalCommission": sum(int(r.get("commission_amount", r.get("commission_fee", 0))) for r in rows),
             "totalNetPayout": sum(int(r.get("net_payout", 0)) for r in rows),
         },
     }
+
+
+# ------------------------------------------------------------------
+# Remaining 04-api-spec.md Core Endpoints (KYB, Users, Shops, Inventory, Payment Webhook)
+# ------------------------------------------------------------------
+
+
+class CompanyKybRequest(BaseModel):
+    companyId: str
+    companyName: str
+    taxCode: str
+    address: Optional[str] = ""
+
+
+class CompanyUserCreateRequest(BaseModel):
+    userId: str
+    fullName: str
+    role: str = "REQUESTER"
+    autoApproveLimit: Optional[int] = None
+
+
+class ShopCreateRequest(BaseModel):
+    shopId: str
+    name: str
+    taxCode: str
+    commissionRate: float = 0.05
+    category: str = "Văn phòng phẩm"
+    description: str = ""
+
+
+class ShopProductCreateRequest(BaseModel):
+    skuCode: str
+    name: str
+    unit: str = "Cái"
+    categoryId: str = "STATIONERY"
+    basePrice: int
+    moq: int = 1
+    orderIncrement: int = 1
+    vatRate: float = 0.10
+    defaultWarehouse: str = "WH-HCM"
+    initialQty: int = 0
+
+
+class InventoryUpdateRequest(BaseModel):
+    warehouseId: str = "WH-HCM"
+    availableQty: int
+
+
+class PaymentWebhookRequest(BaseModel):
+    orderId: str
+    gatewayRef: str
+    status: str = "PAID"
+
+
+@router.post("/companies/kyb", status_code=201)
+def submit_company_kyb(req: CompanyKybRequest):
+    db = get_db()
+    now = int(time.time())
+    item = {
+        "pk": f"COMP#{req.companyId}",
+        "sk": "PROFILE",
+        "company_id": req.companyId,
+        "name": req.companyName,
+        "company_name": req.companyName,
+        "tax_code": req.taxCode,
+        "kyb_status": "PENDING_KYB",
+        "credit_limit": 0,
+        "locked_credit": 0,
+        "used_credit": 0,
+        "version": 1,
+        "address": req.address or "",
+        "created_at": now,
+    }
+    db.put_item("B2B_Companies", item)
+    return {"company": item}
+
+
+@router.post("/companies/{company_id}/users", status_code=201)
+def create_company_user(company_id: str, req: CompanyUserCreateRequest):
+    db = get_db()
+    now = int(time.time())
+    user = {
+        "pk": f"COMP#{company_id}",
+        "sk": f"USER#{req.userId}",
+        "user_id": req.userId,
+        "company_id": company_id,
+        "cognito_sub": f"sub-{req.userId}",
+        "full_name": req.fullName,
+        "role": req.role,
+        "auto_approve_limit": req.autoApproveLimit,
+        "shop_id": None,
+        "created_at": now,
+    }
+    db.put_item("B2B_Users", user)
+    return {"user": user}
+
+
+@router.post("/shops", status_code=201)
+def create_shop(req: ShopCreateRequest):
+    from backend.api.flash_sales import invalidate_products_cache
+
+    db = get_db()
+    now = int(time.time())
+    shop = {
+        "pk": f"SHOP#{req.shopId}",
+        "sk": "PROFILE",
+        "shop_id": req.shopId,
+        "name": req.name,
+        "shop_name": req.name,
+        "tax_code": req.taxCode,
+        "commission_rate": req.commissionRate,
+        "status": "ACTIVE",
+        "warehouses": ["WH-HCM"],
+        "category": req.category,
+        "description": req.description,
+        "created_at": now,
+    }
+    db.put_item("Shops", shop)
+    invalidate_products_cache()
+    return {"shop": shop}
+
+
+@router.post("/shops/{shop_id}/products", status_code=201)
+def create_shop_product(shop_id: str, req: ShopProductCreateRequest):
+    from backend.api.flash_sales import invalidate_products_cache
+
+    db = get_db()
+    now = int(time.time())
+    product = {
+        "pk": f"PROD#{req.skuCode}",
+        "sk": "META",
+        "product_id": f"P-{req.skuCode}",
+        "sku_code": req.skuCode,
+        "shop_id": shop_id,
+        "category_id": req.categoryId,
+        "name": req.name,
+        "unit": req.unit,
+        "moq": req.moq,
+        "order_increment": req.orderIncrement,
+        "base_price": req.basePrice,
+        "vat_rate": req.vatRate,
+        "default_warehouse": req.defaultWarehouse,
+        "tiered_prices": [],
+        "created_at": now,
+    }
+    db.put_item("Products_Catalog", product)
+    db.put_item(
+        "Inventory_Stock",
+        {
+            "pk": f"SKU#{shop_id}#{req.skuCode}",
+            "sk": f"WAREHOUSE#{req.defaultWarehouse}",
+            "sku_code": req.skuCode,
+            "shop_id": shop_id,
+            "warehouse_id": req.defaultWarehouse,
+            "available_qty": req.initialQty,
+            "locked_qty": 0,
+            "version": 1,
+            "updated_at": now,
+        },
+    )
+    invalidate_products_cache()
+    return {"product": product}
+
+
+@router.put("/shops/{shop_id}/inventory/{sku_code}")
+def update_shop_inventory(shop_id: str, sku_code: str, req: InventoryUpdateRequest):
+    db = get_db()
+    key = {"pk": f"SKU#{shop_id}#{sku_code}", "sk": f"WAREHOUSE#{req.warehouseId}"}
+    current = db.get_item("Inventory_Stock", key)
+    now = int(time.time())
+    if current:
+        updated = db.update_item(
+            "Inventory_Stock",
+            key,
+            {"available_qty": req.availableQty},
+            expected_version=int(current.get("version", 1)),
+        )
+    else:
+        updated = db.put_item(
+            "Inventory_Stock",
+            {
+                **key,
+                "sku_code": sku_code,
+                "shop_id": shop_id,
+                "warehouse_id": req.warehouseId,
+                "available_qty": req.availableQty,
+                "locked_qty": 0,
+                "version": 1,
+                "updated_at": now,
+            },
+        )
+    return {"inventory": updated}
+
+
+@router.post("/webhooks/payment")
+def handle_payment_webhook(req: PaymentWebhookRequest):
+    from backend.saga.orchestrator import resume_after_vietqr_confirm
+
+    if req.status.upper() != "PAID":
+        return {"ok": True, "orderId": req.orderId, "status": req.status, "ignored": True}
+    return resume_after_vietqr_confirm(order_id=req.orderId, gateway_ref=req.gatewayRef)

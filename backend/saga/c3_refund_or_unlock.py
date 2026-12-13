@@ -64,15 +64,16 @@ def handler(
         if wallet_hook is not None:
             wallet_hook("REFUND", company_id, amount, order_id)
         else:
-            wallet_key = {"pk": f"COMP#{company_id}", "sk": "WALLET"}
-            wallet = store.get_item("Customer_Wallets", wallet_key)
-            if wallet:
-                store.update_item(
-                    "Customer_Wallets",
-                    wallet_key,
-                    {"balance": int(wallet.get("balance", 0)) + amount},
-                    expected_version=int(wallet.get("version", 1)),
+            from backend.common.contracts import WalletRefundRequest, refund_wallet_contract
+
+            refund_wallet_contract(
+                WalletRefundRequest(
+                    company_id=company_id,
+                    order_id=order_id,
+                    amount=amount,
+                    idempotency_key=f"SAGA-REFUND-{order_id}",
                 )
+            )
         store.update_item(
             "Payment_Transactions",
             txn_key,

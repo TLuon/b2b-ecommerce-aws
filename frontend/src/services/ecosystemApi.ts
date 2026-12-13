@@ -562,7 +562,10 @@ export const ecosystemApi = {
     }),
 
   getSagaTrace: (orderId: string) =>
-    apiRequest<{ orderId: string; status: string; steps: Array<Record<string, unknown>> }>(
-      `/api/v1/sagas/${encodeURIComponent(orderId)}/trace`,
-    ),
+    apiRequest<{
+      orderId: string;
+      status?: string;
+      orderStatus?: string;
+      steps: Array<Record<string, unknown>>;
+    }>(`/api/v1/sagas/${encodeURIComponent(orderId)}/trace`),
 };

@@ -525,14 +525,70 @@ Resources:
         }
 
   # ============================================================================
-  # === PERSON A RESOURCES (RESERVED) ===
+  # === PERSON A + UNIFIED API GATEWAY RESOURCES ===
   # ============================================================================
-  # Reserved for Person A:
-  # - 12 DynamoDB Core Tables (B2B_Companies, B2B_Users, Shops, Products_Catalog,
-  #   Contract_Prices, RFQ_Quotes, Inventory_Stock, Inventory_Reservations,
-  #   B2B_Orders, B2B_Order_Items, Payment_Transactions, Saga_Execution_Logs)
-  # - AWS Step Functions Standard State Machine (CheckoutSaga -> aws/statemachine/checkout_saga.asl.json)
-  # - 9 Saga Lambdas (T0..T5, C3..C1) + SQS DLQ (MANUAL_RECOVERY_REQUIRED)
+  PersonACoreStack:
+    Type: AWS::Serverless::Application
+    Properties:
+      Location: ./template-person-a.yaml
+      Parameters:
+        Stage: !Ref Stage
+        DataKmsKeyArn: !GetAtt OfficeHubDataKey.Arn
+
+  ManualRecoveryDlq:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub 'officehub-manual-recovery-dlq-${Stage}'
+      MessageRetentionPeriod: 1209600
+
+  CheckoutSagaStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: !Sub 'officehub-checkout-saga-${Stage}'
+      Type: STANDARD
+      DefinitionUri: ./statemachine/checkout_saga.asl.json
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: '*'
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt ManualRecoveryDlq.QueueName
+
+  OfficeHubHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref Stage
+      CorsConfiguration:
+        AllowOrigins:
+          - '*'
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+        AllowHeaders:
+          - '*'
+
+  OfficeHubApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'officehub-unified-api-${Stage}'
+      CodeUri: ../
+      Handler: backend.local_runner.app
+      Description: Unified REST API handler for Person A + Person B endpoints
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: '*'
+        - EventBridgePutEventsPolicy:
+            EventBusName: !Ref OfficeHubEventBus
+      Events:
+        ApiProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref OfficeHubHttpApi
+            Path: /{proxy+}
+            Method: ANY
 
 Outputs:
   EventBusName:
@@ -545,3 +601,7 @@ Outputs:
     Value: !Ref OfficeHubAthenaWorkGroup
   DataKmsKeyId:
     Value: !Ref OfficeHubDataKey
+  HttpApiEndpoint:
+    Value: !Sub 'https://${OfficeHubHttpApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}'
+  CheckoutSagaArn:
+    Value: !Ref CheckoutSagaStateMachine

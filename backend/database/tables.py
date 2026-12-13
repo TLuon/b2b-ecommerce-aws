@@ -155,7 +155,28 @@ REFERENCE_TABLES: dict[str, TableSchema] = {
     ),
 }
 
-ALL_TABLES: dict[str, TableSchema] = {**PERSON_B_TABLES, **REFERENCE_TABLES}
+# Remaining tables owned by Person A so both A & B share the unified SQLite/DynamoDB store
+PERSON_A_TABLES: dict[str, TableSchema] = {
+    "B2B_Users": TableSchema(base_name="B2B_Users", owner="A"),
+    "Contract_Prices": TableSchema(base_name="Contract_Prices", owner="A"),
+    "RFQ_Quotes": TableSchema(base_name="RFQ_Quotes", owner="A"),
+    "B2B_Order_Items": TableSchema(base_name="B2B_Order_Items", owner="A"),
+    "B2B_Shipments_Invoices": TableSchema(base_name="B2B_Shipments_Invoices", owner="A"),
+    "Inventory_Stock": TableSchema(base_name="Inventory_Stock", owner="A"),
+    "Inventory_Reservations": TableSchema(
+        base_name="Inventory_Reservations", ttl_attr="expires_at", owner="A"
+    ),
+    "Payment_Transactions": TableSchema(base_name="Payment_Transactions", owner="A"),
+    "Saga_Execution_Logs": TableSchema(base_name="Saga_Execution_Logs", owner="A"),
+    "Shop_Notifications": TableSchema(base_name="Shop_Notifications", owner="A"),
+    "Purchase_Requests": TableSchema(base_name="Purchase_Requests", owner="A"),
+}
+
+ALL_TABLES: dict[str, TableSchema] = {
+    **PERSON_B_TABLES,
+    **REFERENCE_TABLES,
+    **PERSON_A_TABLES,
+}
 
 PARQUET_ORDERS_SQLITE_DDL = """
 CREATE TABLE IF NOT EXISTS parquet_orders (

@@ -39,6 +39,34 @@ def _default_eventbridge_publisher(event_name: str, payload: Dict[str, Any]) -> 
             "publishedAt": int(time.time()),
         }
     )
+    if event_name == "officehub.order.confirmed":
+        from backend.common.contracts import OrderConfirmedEvent, publish_event
+
+        evt = OrderConfirmedEvent(
+            order_id=str(payload.get("orderId") or payload.get("order_id") or ""),
+            company_id=str(payload.get("companyId") or payload.get("company_id") or ""),
+            shop_ids=list(payload.get("shopIds") or payload.get("shop_ids") or []),
+            total_amount=int(
+                payload.get("totalAmount")
+                or payload.get("grandTotal")
+                or payload.get("total_amount")
+                or 0
+            ),
+            payment_method=str(payload.get("paymentMethod") or payload.get("payment_method") or "NET30"),
+            sub_orders=list(payload.get("subOrders") or payload.get("sub_orders") or []),
+        )
+        publish_event(event_name, evt.model_dump())
+
+
+def _resolve_fault_injection(fault_injection: Optional[Dict[str, bool]]) -> Dict[str, bool]:
+    from backend.common.contracts import get_fault_injection
+    from backend.common.runtime_state import FAULT_INJECTION_STATE
+
+    merged = dict(fault_injection if fault_injection is not None else FAULT_INJECTION_STATE)
+    mode = get_fault_injection()
+    if mode and mode != "NONE":
+        merged[mode] = True
+    return merged
 
 
 def _format_error(exc: Exception) -> Dict[str, Any]:
@@ -229,6 +257,7 @@ def start_checkout_saga(
 ) -> Dict[str, Any]:
     """Entry point for POST /orders/checkout & PR approval."""
     store = db or get_db()
+    resolved_faults = _resolve_fault_injection(fault_injection)
 
     def _run() -> Dict[str, Any]:
         oid = order_id or f"ORD-{time.strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
@@ -298,7 +327,7 @@ def start_checkout_saga(
                 seq=4,
                 step_name="T3_ProcessPaymentOrVietQR",
                 fn=lambda: t3_process_payment.handler(
-                    state, db=store, fault_injection=fault_injection, wallet_hook=wallet_hook
+                    state, db=store, fault_injection=resolved_faults, wallet_hook=wallet_hook
                 ),
                 db=store,
                 waiting_if=lambda r: r.get("status") == "AWAITING_TRANSFER",
@@ -335,7 +364,7 @@ def start_checkout_saga(
             state,
             start_seq=5,
             db=store,
-            fault_injection=fault_injection,
+            fault_injection=resolved_faults,
             wallet_hook=wallet_hook,
             eventbridge_publisher=eventbridge_publisher,
         )
@@ -363,6 +392,7 @@ def resume_after_vietqr_confirm(
     Updates Payment_Transactions -> PAID, then executes T4 -> T5 (or C3 -> C2 -> C1 on failure).
     """
     store = db or get_db()
+    resolved_faults = _resolve_fault_injection(fault_injection)
     order_key = {"pk": f"ORDER#{order_id}", "sk": "META"}
     order = store.get_item("B2B_Orders", order_key)
     if not order:
@@ -412,7 +442,7 @@ def resume_after_vietqr_confirm(
         state,
         start_seq=6,
         db=store,
-        fault_injection=fault_injection,
+        fault_injection=resolved_faults,
         wallet_hook=wallet_hook,
         eventbridge_publisher=eventbridge_publisher,
     )

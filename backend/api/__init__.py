@@ -17,17 +17,66 @@ from backend.api.wallet import (
     refund_wallet,
     router as wallet_router,
 )
-from backend.common.contracts import register_voucher_handler, register_wallet_handlers
+from backend.common.contracts import (
+    TenderAwardOrderRequest,
+    TenderAwardOrderResult,
+    register_tender_order_handler,
+    register_voucher_handler,
+    register_wallet_handlers,
+)
+
+
+def _create_order_from_tender_via_person_a(
+    req: TenderAwardOrderRequest,
+) -> TenderAwardOrderResult:
+    """Contract C4 handler: create a confirmed B2B order from an awarded tender."""
+    import time
+    import uuid
+    from backend.common.db import get_db
+
+    store = get_db()
+    now = int(time.time())
+    order_id = f"O-TND-{now}-{uuid.uuid4().hex[:4].upper()}"
+    order_item = {
+        "pk": f"ORDER#{order_id}",
+        "sk": "META",
+        "order_id": order_id,
+        "company_id": req.company_id,
+        "user_id": "TENDER-AWARD",
+        "shop_ids": [req.shop_id],
+        "title": req.title,
+        "grand_total": req.total_bid_amount,
+        "total_amount": req.total_bid_amount,
+        "payment_method": "NET30",
+        "order_status": "CONFIRMED_FROM_TENDER",
+        "source": "TENDER_AWARD",
+        "tender_id": req.tender_id,
+        "target_qty": req.target_qty,
+        "bid_unit_price": req.bid_unit_price,
+        "warranty_months": req.warranty_months,
+        "delivery_days": req.delivery_days,
+        "created_at": now,
+        "updated_at": now,
+    }
+    store.put_item("B2B_Orders", order_item)
+    return TenderAwardOrderResult(
+        order_id=order_id,
+        tender_id=req.tender_id,
+        shop_id=req.shop_id,
+        total_amount=req.total_bid_amount,
+        order_status="CONFIRMED_FROM_TENDER",
+    )
 
 
 def wire_phase_b1_contracts() -> None:
-    """Bind concrete Phase B1 services into shared A<->B contracts (C1 & C2)."""
+    """Bind concrete Phase B1 services into shared A<->B contracts (C1, C2 & C4)."""
     register_voucher_handler(apply_vouchers)
     register_wallet_handlers(
         debit_fn=debit_wallet,
         refund_fn=refund_wallet,
         loyalty_fn=credit_loyalty_points,
     )
+    register_tender_order_handler(_create_order_from_tender_via_person_a)
 
 
 __all__ = [

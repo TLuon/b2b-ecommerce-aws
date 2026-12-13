@@ -131,13 +131,67 @@ def apply_vouchers(
 ) -> Dict[str, Any]:
     """
     Integration Contract #1 with Person B:
-    Applies platform & shop vouchers when Person B's hook is wired in.
+    Applies platform & shop vouchers via registered contract C1 (or explicit hook).
     """
-    if not voucher_codes or voucher_hook is None:
+    if not voucher_codes:
         cart_result.setdefault("voucherDiscount", 0)
         cart_result.setdefault("appliedVouchers", [])
         return cart_result
-    return voucher_hook(cart_result, voucher_codes)
+
+    if voucher_hook is not None:
+        return voucher_hook(cart_result, voucher_codes)
+
+    from backend.common.contracts import (
+        CartLineItemDTO,
+        VoucherApplyRequest,
+        apply_vouchers_contract,
+    )
+    from backend.common.db import get_db as _get_db
+
+    store = _get_db()
+    platform_code: Optional[str] = None
+    shop_codes: Dict[str, str] = {}
+    for raw_code in voucher_codes:
+        code = str(raw_code).strip().upper()
+        if not code:
+            continue
+        pv = store.get_item("Platform_Vouchers", {"pk": f"VOUCHER#{code}", "sk": "META"})
+        if pv:
+            platform_code = code
+            continue
+        sv_rows = store.scan(
+            "Shop_Vouchers",
+            filter_fn=lambda v, c=code: str(v.get("code", "")).upper() == c,
+        )
+        if sv_rows:
+            shop_id = sv_rows[0].get("shop_id")
+            if shop_id:
+                shop_codes[str(shop_id)] = code
+                continue
+        if platform_code is None:
+            platform_code = code
+
+    line_items = [
+        CartLineItemDTO(
+            shop_id=str(it["shopId"]),
+            sku_code=str(it["skuCode"]),
+            qty=int(it["qty"]),
+            unit_price=int(it["unitPrice"]),
+            line_subtotal=int(it["lineSubtotal"]),
+        )
+        for it in cart_result.get("items", [])
+    ]
+    req = VoucherApplyRequest(
+        company_id=str(cart_result.get("companyId") or "COMP-001"),
+        items=line_items,
+        platform_voucher_code=platform_code,
+        shop_voucher_codes=shop_codes,
+    )
+    res = apply_vouchers_contract(req)
+    cart_result["voucherDiscount"] = res.total_discount
+    cart_result["appliedVouchers"] = [v.model_dump() for v in res.applied_vouchers]
+    cart_result["grandTotal"] = max(0, int(cart_result.get("grandTotal", 0)) - res.total_discount)
+    return cart_result
 
 
 def calculate_cart_pricing(

@@ -92,13 +92,14 @@ export const AdminCloudOpsPage: React.FC = () => {
     try {
       const res = await ecosystemApi.getSagaTrace(sagaOrderId);
       const mapped: SagaStepView[] = (res.steps || []).map((s, idx) => ({
-        step: String(s.step || `S${idx}`),
+        step: String(s.step || (s.seq != null ? `S${s.seq}` : `S${idx}`)),
         label: String(s.step_name || s.label || s.step || 'Step'),
         status: (String(s.status || 'SUCCEEDED').toUpperCase() as SagaStepView['status']),
       }));
       if (mapped.length > 0) {
         setSagaSteps(mapped);
-        setSagaNote(`Đọc trace thực tế từ Người A cho đơn ${res.orderId} (${res.status}).`);
+        const orderStatus = res.orderStatus || res.status || 'UNKNOWN';
+        setSagaNote(`Đọc trace thực tế từ Người A cho đơn ${res.orderId} (${orderStatus}).`);
       }
     } catch {
       setSagaNote(
