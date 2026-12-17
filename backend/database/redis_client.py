@@ -7,7 +7,10 @@ import threading
 import time
 from typing import Any
 
-import redis
+try:
+    import redis
+except ImportError:  # pragma: no cover - Lambda runtimes without redis layer
+    redis = None  # type: ignore[assignment]
 
 from backend.common.config import get_settings
 
@@ -32,11 +35,11 @@ class CacheClient:
     def __init__(self, redis_url: str | None = None, *, force_memory: bool = False) -> None:
         self._lock = threading.RLock()
         self._memory_store: dict[str, tuple[Any, float | None]] = {}
-        self._redis: redis.Redis | None = None
+        self._redis: Any = None
         self._lua_claim = None
         self.backend_mode: str = "memory"
 
-        if not force_memory:
+        if not force_memory and redis is not None:
             url = redis_url or get_settings().redis_url
             if url:
                 try:
