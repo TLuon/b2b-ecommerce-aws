@@ -258,7 +258,7 @@ def calculate_cart_pricing(
             "productName": product["name"],
             "unit": product["unit"],
             "shopId": shop_id,
-            "shopName": shop["name"],
+            "shopName": shop.get("name") or shop.get("shop_name") or shop_id,
             "warehouseId": wh,
             "qty": qty,
             "moq": product["moq"],
@@ -279,7 +279,7 @@ def calculate_cart_pricing(
         if shop_id not in shop_groups:
             shop_groups[shop_id] = {
                 "shopId": shop_id,
-                "shopName": shop["name"],
+                "shopName": shop.get("name") or shop.get("shop_name") or shop_id,
                 "commissionRate": float(shop.get("commission_rate", 0.05)),
                 "items": [],
                 "subtotal": 0,

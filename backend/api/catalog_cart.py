@@ -148,10 +148,10 @@ def list_products(
 
         results.append(
             {
-                "productId": prod["product_id"],
+                "productId": prod.get("product_id") or prod["sku_code"],
                 "skuCode": prod["sku_code"],
                 "shopId": sid,
-                "shopName": active_shops[sid]["name"],
+                "shopName": active_shops[sid].get("name") or active_shops[sid].get("shop_name") or sid,
                 "categoryId": prod.get("category_id"),
                 "name": prod["name"],
                 "unit": prod["unit"],
@@ -199,10 +199,10 @@ def get_product_detail(
     resolved = resolve_unit_price(product=prod, qty=eval_qty, company_id=companyId, db=db)
 
     return {
-        "productId": prod["product_id"],
+        "productId": prod.get("product_id") or prod["sku_code"],
         "skuCode": prod["sku_code"],
         "shopId": prod["shop_id"],
-        "shopName": shop["name"],
+        "shopName": shop.get("name") or shop.get("shop_name") or prod["shop_id"],
         "categoryId": prod.get("category_id"),
         "name": prod["name"],
         "unit": prod["unit"],
