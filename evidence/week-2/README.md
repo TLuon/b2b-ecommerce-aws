@@ -19,7 +19,18 @@
 | [09-aws-dynamodb-saga-logs.png](09-aws-dynamodb-saga-logs.png) | Log từng bước thực thi Saga trong `oh-dev-Saga_Execution_Logs` |
 | [10-aws-step-functions-execution.png](10-aws-step-functions-execution.png) | Execution thứ 2 trên `OfficeHub-CheckoutSaga` (`2aa10c6d-...`, `Succeeded`) |
 
-## 2. Minh chứng kiểm thử tích hợp A + B & Lịch sử Git (`dev`)
+## 2. Minh chứng chạy live Web hợp nhất A + B (Các thao tác Phần A)
+
+| Tệp ảnh | Nội dung |
+|---|---|
+| [11-web-catalog-3-shops.png](11-web-catalog-3-shops.png) | Danh mục 10 SKU của 3 Shop trên giao diện ghép A + B (`/catalog`) |
+| [12-web-multishop-cart.png](12-web-multishop-cart.png) | Giỏ hàng đa shop tự gom 3 Shop (`31.486.400 ₫`, `/cart`) |
+| [13-web-vietqr-waiting.png](13-web-vietqr-waiting.png) | Thanh toán VietQR động (Vietcombank) & Saga dừng chờ `T3 WAITING` (`/checkout`) |
+| [14-web-saga-confirmed.png](14-web-saga-confirmed.png) | Xác nhận chuyển khoản → Saga chạy tiếp `T4 → T5` (`CONFIRMED`) |
+| [15-web-seller-bell-invoice-settlement.png](15-web-seller-bell-invoice-settlement.png) | Cổng Shop: Chuông báo đơn mới 🔔, giao thành công, xuất Hóa đơn GTGT `HD-ANPHAT-2026-0001` & đối soát 5% |
+| [16-web-admin-cloud-ops.png](16-web-admin-cloud-ops.png) | Quản trị Sàn — Cloud Ops, Saga Inspector, Chaos Engineering & Athena SQL (`/admin/cloud-ops`) |
+
+## 3. Minh chứng kiểm thử tích hợp A + B & Lịch sử Git (`dev`)
 
 | Tệp | Nội dung |
 |---|---|
