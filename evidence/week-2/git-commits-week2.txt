@@ -1,0 +1,207 @@
+﻿153c94e docs(task_new): add comprehensive spec, Shopee-Lazada design system, and A (40%) / B (60%) task split
+ v.docs/task_new/A.md        |  95 +++++++++
+ v.docs/task_new/B.md        | 125 ++++++++++++
+ v.docs/task_new/task_new.md | 488 ++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 708 insertions(+)
+7e29f27 fix(sync): unify A+B database, contracts C1-C4, frontend routes, and AWS SAM template
+ aws/template-person-a.yaml                         | 269 +++++++++++++++++++++
+ aws/template.yaml                                  |  74 +++++-
+ backend/api/__init__.py                            |  53 +++-
+ backend/api/catalog_cart.py                        |  16 +-
+ backend/api/shops_ops.py                           | 209 +++++++++++++++-
+ backend/common/db.py                               | 223 ++++++++---------
+ backend/common/pricing.py                          |  60 ++++-
+ backend/database/seed.py                           |   2 +-
+ backend/database/seed_person_a.py                  |  23 +-
+ backend/database/tables.py                         |  23 +-
+ backend/local_runner.py                            |   6 +-
+ backend/saga/c3_refund_or_unlock.py                |  17 +-
+ backend/saga/orchestrator.py                       |  36 ++-
+ backend/saga/t3_process_payment.py                 | 115 ++++-----
+ frontend/src/App.tsx                               |  11 +-
+ frontend/src/components/layout/AppShell.tsx        |  18 +-
+ frontend/src/pages/admin/AdminCloudOpsPage.tsx     |   5 +-
+ frontend/src/pages/buyer/CoreMarketplacePage.tsx   |  82 +++++++
+ frontend/src/services/ecosystemApi.ts              |   9 +-
+ frontend/tsconfig.json                             |   2 +
+ frontend/vite.config.ts                            |   4 +
+ tests/unit/test_a_b_integration.py                 | 167 +++++++++++++
+ .../bao-cao-tong-hop-thieu-sot-va-dong-bo.md       |  93 +++++++
+ v.docs/bug_dev/plan-fix-dong-bo.md                 |  87 +++++++
+ 24 files changed, 1383 insertions(+), 221 deletions(-)
+38059fd merge: integrate feat/person-a and feat/person-b into dev (63/63 tests passing)
+aa24f11 Merge remote-tracking branch 'origin/feat/person-b' into dev
+e2627ad feat(person-b): complete B4 AWS infra, B5 frontend UI, and B6 E2E & load tests
+ aws/athena/create_tables.sql                       |  15 +
+ aws/athena/sample_queries.sql                      |  26 +
+ aws/cloudwatch/dashboard.json                      | 109 ++++
+ aws/eventbridge/order-confirmed-rule.json          |  18 +
+ aws/scripts/deploy.ps1                             |  54 ++
+ aws/scripts/destroy.ps1                            |  35 ++
+ aws/template.yaml                                  | 547 ++++++++++++++++++++
+ aws/waf/web-acl.json                               |  69 +++
+ backend/api/__init__.py                            |   3 +
+ backend/api/event_handlers.py                      | 154 ++++++
+ backend/common/contracts.py                        |   6 +-
+ backend/local_runner.py                            |   2 +
+ frontend/src/App.tsx                               |  35 +-
+ frontend/src/components/ecosystem/ChatDrawer.tsx   | 220 ++++++++
+ .../src/components/ecosystem/CopilotWidget.tsx     | 174 +++++++
+ frontend/src/components/layout/AppShell.tsx        | 204 ++++++++
+ frontend/src/components/layout/RoleSwitcher.tsx    |  46 ++
+ frontend/src/components/layout/StatusBadge.tsx     |  42 ++
+ frontend/src/pages/admin/AdminCloudOpsPage.tsx     | 379 ++++++++++++++
+ frontend/src/pages/admin/AdminOperationsPage.tsx   | 357 +++++++++++++
+ frontend/src/pages/buyer/FlashSaleHomePage.tsx     | 363 +++++++++++++
+ frontend/src/pages/buyer/PostSalePage.tsx          | 319 ++++++++++++
+ frontend/src/pages/buyer/TendersPage.tsx           | 295 +++++++++++
+ frontend/src/pages/buyer/WalletPage.tsx            | 140 +++++
+ .../src/pages/seller/SellerVouchersTendersPage.tsx | 333 ++++++++++++
+ frontend/src/services/ecosystemApi.ts              | 568 +++++++++++++++++++++
+ frontend/src/services/httpClient.ts                |  73 +++
+ frontend/src/stores/authStore.ts                   |  47 ++
+ frontend/src/stores/cartStore.ts                   |  67 +++
+ frontend/src/stores/walletStore.ts                 |  31 ++
+ tests/load/run_local_flash_load.py                 | 106 ++++
+ tests/load/test_flash_sale.js                      |  89 ++++
+ tests/unit/test_aws_infra.py                       | 202 ++++++++
+ tests/unit/test_e2e_person_b.py                    | 205 ++++++++
+ tests/unit/test_foundation.py                      |   3 +-
+ v.docs/B/B4.md                                     | 187 +++++++
+ v.docs/B/B5.md                                     | 152 ++++++
+ v.docs/B/B6.md                                     |  67 +++
+ v.docs/B/integration-handover.md                   |  89 ++++
+ v.docs/B/planB.md                                  |   6 +-
+ 40 files changed, 5823 insertions(+), 14 deletions(-)
+016d8e3 SV Châu Minh Phát (24110294) - Phần A: Bộ kiểm thử tự động Saga, API và k6/HTTP 20 luồng tranh chấp tồn kho
+ tests/load/run_scenarios_1_2_4.py | 187 ++++++++++++++++++++++++++++++
+ tests/load/test_concurrency.js    |  80 +++++++++++++
+ tests/unit/test_api.py            | 217 +++++++++++++++++++++++++++++++++++
+ tests/unit/test_saga.py           | 232 ++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 716 insertions(+)
+c5322c7 SV Châu Minh Phát (24110294) - Phần A: Xây dựng 7 màn hình giao diện React cho Khách hàng và Cửa hàng
+ frontend/index.html                             |   12 +
+ frontend/package-lock.json                      | 2795 +++++++++++++++++++++++
+ frontend/package.json                           |   24 +
+ frontend/postcss.config.js                      |    6 +
+ frontend/src/App.jsx                            |   45 +
+ frontend/src/components/core/SagaTracePanel.jsx |   95 +
+ frontend/src/components/layout/Navbar.jsx       |  150 ++
+ frontend/src/index.css                          |    7 +
+ frontend/src/main.jsx                           |   10 +
+ frontend/src/pages/buyer/CartPage.jsx           |  199 ++
+ frontend/src/pages/buyer/CatalogPage.jsx        |  207 ++
+ frontend/src/pages/buyer/CheckoutPage.jsx       |  423 ++++
+ frontend/src/pages/buyer/PRInboxPage.jsx        |  170 ++
+ frontend/src/pages/buyer/ProductDetailPage.jsx  |  211 ++
+ frontend/src/pages/buyer/StorefrontPage.jsx     |  125 +
+ frontend/src/pages/seller/SellerPortalPage.jsx  |  308 +++
+ frontend/src/services/api.js                    |  149 ++
+ frontend/src/stores/useAppStore.js              |  134 ++
+ frontend/tailwind.config.js                     |    8 +
+ frontend/vite.config.js                         |   15 +
+ 20 files changed, 5093 insertions(+)
+3888362 SV Châu Minh Phát (24110294) - Phần A: Xây dựng 12 REST API (Đặt hàng, Duyệt PR, Chuông báo, Hóa đơn GTGT, Đối soát 5%)
+ backend/api/__init__.py          |   1 +
+ backend/api/catalog_cart.py      | 233 +++++++++++++++++++++++++++++++++++++++
+ backend/api/orders.py            | 213 +++++++++++++++++++++++++++++++++++
+ backend/api/purchase_requests.py | 219 ++++++++++++++++++++++++++++++++++++
+ backend/api/shops_ops.py         | 229 ++++++++++++++++++++++++++++++++++++++
+ backend/local_runner.py          | 120 ++++++++++++++++++++
+ 6 files changed, 1015 insertions(+)
+9c9b984 docs(evidence): clean Week 1 evidence README and add test log
+ evidence/week-1/README.md         | 20 +++++---------------
+ evidence/week-1/saga-test-log.txt | 24 ++++++++++++++++++++++++
+ 2 files changed, 29 insertions(+), 15 deletions(-)
+e77f599 docs(evidence): add Week 1 architecture and git commits
+ evidence/week-1/README.md             |  25 +++++++++-
+ evidence/week-1/architecture.png      | Bin 0 -> 1601267 bytes
+ evidence/week-1/git-commits-week1.txt |  91 ++++++++++++++++++++++++++++++++++
+ 3 files changed, 114 insertions(+), 2 deletions(-)
+bc1661a SV Châu Minh Phát (24110294) - Phần A: Xây dựng Saga Orchestration (file ASL và 9 hàm xử lý thuận/bù trừ)
+ aws/statemachine/checkout_saga.asl.json | 382 +++++++++++++++++++++++++++++
+ backend/saga/__init__.py                |   1 +
+ backend/saga/c1_cancel_order.py         |  89 +++++++
+ backend/saga/c2_release_hold.py         |  65 +++++
+ backend/saga/c3_refund_or_unlock.py     |  90 +++++++
+ backend/saga/errors.py                  |  69 ++++++
+ backend/saga/logger.py                  |  58 +++++
+ backend/saga/orchestrator.py            | 418 ++++++++++++++++++++++++++++++++
+ backend/saga/t0_validate_order.py       |  75 ++++++
+ backend/saga/t1_create_pending_order.py |  78 ++++++
+ backend/saga/t2_hold_inventory.py       | 135 +++++++++++
+ backend/saga/t3_process_payment.py      | 180 ++++++++++++++
+ backend/saga/t4_create_shipments.py     |  68 ++++++
+ backend/saga/t5_confirm_notify.py       | 130 ++++++++++
+ 14 files changed, 1838 insertions(+)
+b7a17c3 SV Châu Minh Phát (24110294) - Phần A: Kiểm tra MOQ, tính giá 4 bậc, giỏ hàng đa shop, VietQR động và Idempotency
+ backend/common/idempotency.py |  88 ++++++++++++++
+ backend/common/moq.py         |  93 +++++++++++++++
+ backend/common/pricing.py     | 263 ++++++++++++++++++++++++++++++++++++++++++
+ backend/common/vietqr.py      |  60 ++++++++++
+ 4 files changed, 504 insertions(+)
+a7f3dad SV Châu Minh Phát (24110294) - Phần A: Dựng 12 bảng DynamoDB, khóa lạc quan chống âm kho và dữ liệu mẫu 3 shop
+ backend/__init__.py             |   1 +
+ backend/common/__init__.py      |   1 +
+ backend/common/db.py            | 357 ++++++++++++++++++++++++++++++
+ backend/common/runtime_state.py |  16 ++
+ backend/database/__init__.py    |   1 +
+ backend/database/seed.py        | 479 ++++++++++++++++++++++++++++++++++++++++
+ requirements.txt                |   7 +
+ 7 files changed, 862 insertions(+)
+bedd5cc Add Week 1 Evidence README file
+ evidence/week-1/README.md | 3 +++
+ 1 file changed, 3 insertions(+)
+bb7c8a8 feat(person-b): complete backend Phases B0-B3 (foundation, vouchers, wallet, flash-sales, tenders, chat, reviews/tickets, AI copilot, analytics, admin) with 46 passing unit tests
+ .env.example                       |   24 +
+ .gitignore                         |    7 +
+ backend/__init__.py                |    1 +
+ backend/api/__init__.py            |   43 +
+ backend/api/admin.py               |  291 ++++
+ backend/api/ai_copilot.py          |  646 +++++++++
+ backend/api/analytics.py           |  239 ++++
+ backend/api/chat.py                |  267 ++++
+ backend/api/flash_sales.py         |  221 +++
+ backend/api/reviews_tickets.py     |  446 ++++++
+ backend/api/tenders.py             |  364 +++++
+ backend/api/vouchers.py            |  315 +++++
+ backend/api/wallet.py              |  362 +++++
+ backend/common/__init__.py         |   39 +
+ backend/common/authz.py            |  221 +++
+ backend/common/config.py           |   54 +
+ backend/common/contracts.py        |  335 +++++
+ backend/common/errors.py           |  117 ++
+ backend/database/__init__.py       |   35 +
+ backend/database/client.py         |  655 +++++++++
+ backend/database/redis_client.py   |  182 +++
+ backend/database/seed.py           |  830 +++++++++++
+ backend/database/tables.py         |  177 +++
+ backend/local_runner.py            |  166 +++
+ backend/requirements.txt           |   17 +
+ docker-compose.local.yml           |    9 +
+ frontend/index.html                |   12 +
+ frontend/package-lock.json         | 2750 ++++++++++++++++++++++++++++++++++++
+ frontend/package.json              |   28 +
+ frontend/postcss.config.js         |    6 +
+ frontend/src/App.tsx               |   12 +
+ frontend/src/index.css             |    3 +
+ frontend/src/main.tsx              |   10 +
+ frontend/tailwind.config.js        |    8 +
+ frontend/tsconfig.json             |   17 +
+ frontend/vite.config.ts            |   15 +
+ tests/unit/test_admin.py           |  174 +++
+ tests/unit/test_ai_copilot.py      |  157 ++
+ tests/unit/test_analytics.py       |  121 ++
+ tests/unit/test_chat.py            |  146 ++
+ tests/unit/test_flash_sales.py     |  189 +++
+ tests/unit/test_foundation.py      |  480 +++++++
+ tests/unit/test_reviews_tickets.py |  240 ++++
+ tests/unit/test_tenders.py         |  194 +++
+ tests/unit/test_vouchers.py        |  330 +++++
+ tests/unit/test_wallet.py          |  219 +++
+ v.docs/B/B0.md                     |  149 ++
+ v.docs/B/B1.md                     |  203 +++
+ v.docs/B/B2.md                     |  176 +++
+ v.docs/B/B3.md                     |  162 +++
+ v.docs/B/planB.md                  |  273 ++++
+ 51 files changed, 12137 insertions(+)
