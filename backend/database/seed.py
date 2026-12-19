@@ -776,10 +776,12 @@ def seed_all(
     _put_many("Chat_Messages", _build_chat_messages())
     _put_many("Support_Tickets", _build_reviews_and_tickets(now))
 
+    from backend.database.media_seed import enrich_product_media, enrich_shop_media
+
     # Reference tables for standalone local development
     _put_many("B2B_Companies", _build_reference_companies())
-    _put_many("Shops", _build_reference_shops())
-    _put_many("Products_Catalog", _build_reference_products())
+    _put_many("Shops", [enrich_shop_media(s) for s in _build_reference_shops()])
+    _put_many("Products_Catalog", [enrich_product_media(p) for p in _build_reference_products()])
 
     orders, settlements = _build_reference_orders_and_settlements(now)
     _put_many("B2B_Orders", orders)

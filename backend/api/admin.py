@@ -33,10 +33,15 @@ class UpdateCompanyCreditRequest(BaseModel):
 
 
 class UpdateShopAdminRequest(BaseModel):
-    status: Literal["ACTIVE", "SUSPENDED"] | None = None
+    status: Literal["ACTIVE", "SUSPENDED", "PENDING_REVIEW", "REJECTED"] | None = None
     commission_rate: float | None = Field(default=None, alias="commissionRate", ge=0.0, le=0.30)
 
     model_config = {"populate_by_name": True}
+
+
+class ReviewDecisionRequest(BaseModel):
+    decision: Literal["APPROVE", "REJECT"]
+    reason: str | None = None
 
 
 class SetFaultInjectionRequest(BaseModel):
@@ -248,6 +253,95 @@ def api_admin_update_shop(
     admin: CurrentUser = Depends(require_roles(Role.PLATFORM_ADMIN)),
 ) -> dict[str, Any]:
     return update_shop_admin(shop_id, payload, admin)
+
+
+@router.patch("/shops/{shop_id}/review")
+def api_admin_review_shop(
+    shop_id: str,
+    payload: ReviewDecisionRequest,
+    admin: CurrentUser = Depends(require_roles(Role.PLATFORM_ADMIN)),
+) -> dict[str, Any]:
+    """Approve (ACTIVE) or reject (REJECTED) a newly registered shop."""
+    _require_admin_service(admin)
+    client = get_db()
+    shop = client.get_item("Shops", f"SHOP#{shop_id}", "PROFILE")
+    if shop is None:
+        raise NotFoundError(f"Shop '{shop_id}' not found", details={"shopId": shop_id})
+    new_status = "ACTIVE" if payload.decision == "APPROVE" else "REJECTED"
+    updated = {
+        **shop,
+        "status": new_status,
+        "reviewed_by": admin.user_id,
+        "reviewed_at": int(time.time()),
+        "rejection_reason": payload.reason if payload.decision == "REJECT" else None,
+    }
+    client.put_item("Shops", updated)
+    invalidate_products_cache()
+    return {
+        "shop": updated,
+        "message": f"Đã {'duyệt' if new_status == 'ACTIVE' else 'từ chối'} gian hàng {shop_id}.",
+    }
+
+
+@router.get("/products")
+def api_admin_list_products(
+    approvalStatus: str | None = Query(default=None),
+    admin: CurrentUser = Depends(require_roles(Role.PLATFORM_ADMIN)),
+) -> dict[str, Any]:
+    """List all products across all shops for Admin moderation queue."""
+    _require_admin_service(admin)
+    client = get_db()
+    from backend.database.media_seed import enrich_product_media
+
+    shops = {s["shop_id"]: s for s in client.scan("Shops")}
+    prods = [enrich_product_media(p) for p in client.scan("Products_Catalog")]
+    if approvalStatus:
+        prods = [p for p in prods if p.get("approval_status", "APPROVED") == approvalStatus]
+    prods.sort(key=lambda p: (0 if p.get("approval_status") == "PENDING_REVIEW" else 1, p.get("sku_code", "")))
+    items = []
+    for p in prods:
+        sid = p.get("shop_id", "")
+        shop = shops.get(sid, {})
+        items.append(
+            {
+                **p,
+                "skuCode": p.get("sku_code"),
+                "shopId": sid,
+                "shopName": shop.get("name") or shop.get("shop_name") or sid,
+                "basePrice": p.get("base_price"),
+                "approvalStatus": p.get("approval_status", "APPROVED"),
+                "imageUrl": p.get("image_url"),
+            }
+        )
+    return {"count": len(items), "products": items}
+
+
+@router.patch("/products/{sku_code}/review")
+def api_admin_review_product(
+    sku_code: str,
+    payload: ReviewDecisionRequest,
+    admin: CurrentUser = Depends(require_roles(Role.PLATFORM_ADMIN)),
+) -> dict[str, Any]:
+    """Approve (APPROVED) or reject (REJECTED) a seller product submission."""
+    _require_admin_service(admin)
+    client = get_db()
+    prod = client.get_item("Products_Catalog", f"PROD#{sku_code}", f"SKU#{sku_code}")
+    if prod is None:
+        raise NotFoundError(f"Product '{sku_code}' not found", details={"skuCode": sku_code})
+    new_status = "APPROVED" if payload.decision == "APPROVE" else "REJECTED"
+    updated = {
+        **prod,
+        "approval_status": new_status,
+        "reviewed_by": admin.user_id,
+        "reviewed_at": int(time.time()),
+        "rejection_reason": payload.reason if payload.decision == "REJECT" else None,
+    }
+    client.put_item("Products_Catalog", updated)
+    invalidate_products_cache()
+    return {
+        "product": updated,
+        "message": f"Đã {'duyệt hiển thị' if new_status == 'APPROVED' else 'từ chối'} sản phẩm {sku_code}.",
+    }
 
 
 @router.get("/settlements")
