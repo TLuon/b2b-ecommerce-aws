@@ -20,10 +20,12 @@ from backend.api import (
     admin_router,
     ai_copilot_router,
     analytics_router,
+    auth_router,
     catalog_cart,
     chat_router,
     flash_sales_router,
     orders,
+    profile_notifications_router,
     purchase_requests,
     reviews_tickets_router,
     shops_ops,
@@ -237,6 +239,8 @@ def create_app() -> FastAPI:
     # ==================================================================
     wire_phase_b1_contracts()
     wire_phase_b4_event_handlers()
+    app.include_router(auth_router)
+    app.include_router(profile_notifications_router)
     app.include_router(vouchers_router)
     app.include_router(wallet_router)
     app.include_router(flash_sales_router)

@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     frontend_origin: str = "http://localhost:3000"
     gemini_api_key: str = ""
     event_bus_name: str = "officehub-events"
+    jwt_secret_key: str = "officehub-b2b-dev-secret-key-change-in-prod"
+    jwt_expire_minutes: int = 1440
+    vietqr_bank_id: str = "vietcombank"
+    vietqr_account_no: str = "9344566957"
+    vietqr_account_name: str = "TRAN THANH LUON"
 
 
 @lru_cache(maxsize=1)

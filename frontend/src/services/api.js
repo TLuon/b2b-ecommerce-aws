@@ -7,10 +7,15 @@ const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000/api/v1'
 
 async function request(path, options = {}) {
   const { headers: customHeaders, ...restOptions } = options
+  const token =
+    typeof localStorage !== 'undefined'
+      ? localStorage.getItem('officehub_access_token')
+      : null
   const res = await fetch(`${API_BASE}${path}`, {
     ...restOptions,
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(customHeaders || {}),
     },
   })

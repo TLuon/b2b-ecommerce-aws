@@ -28,10 +28,12 @@ class CurrentUser(BaseModel):
     company_id: str
     role: Role
     shop_id: str | None = None
+    shop_status: str | None = None
     kyb_status: str = "VERIFIED"
     auto_approve_limit: int | None = None
     display_name: str = ""
     company_name: str = ""
+    email: str = ""
 
 
 # Exact 10 accounts from v.docs/plan/07-seed-data.md section 4
@@ -141,12 +143,101 @@ def _decode_jwt_payload_unverified(token: str) -> dict:
         raise UnauthorizedError("Unable to decode JWT claims") from exc
 
 
+def _resolve_from_hs256_claims(claims: dict) -> CurrentUser:
+    """Build live CurrentUser from verified HS256 JWT claims + unified DB."""
+    from backend.database.client import get_db
+
+    user_id = str(claims.get("sub") or "")
+    company_id = str(claims.get("company_id") or "")
+    role_raw = str(claims.get("role") or "REQUESTER")
+    try:
+        role = Role(role_raw)
+    except ValueError as exc:
+        raise ForbiddenError(f"Unsupported role '{role_raw}'") from exc
+
+    shop_id = claims.get("shop_id")
+    email = str(claims.get("email") or "")
+    display_name = str(claims.get("name") or email or user_id)
+    auto_approve_limit = claims.get("auto_approve_limit")
+    kyb_status = "VERIFIED"
+    company_name = ""
+    shop_status: str | None = None
+
+    try:
+        db = get_db()
+        if company_id and user_id:
+            user_rec = db.get_item("B2B_Users", f"COMP#{company_id}", f"USER#{user_id}")
+            if user_rec:
+                display_name = str(user_rec.get("full_name") or display_name)
+                email = str(user_rec.get("email") or email)
+                shop_id = user_rec.get("shop_id", shop_id)
+                auto_approve_limit = user_rec.get("auto_approve_limit", auto_approve_limit)
+                if user_rec.get("role"):
+                    role = Role(str(user_rec["role"]))
+        if company_id and company_id != "PLATFORM":
+            comp_rec = db.get_item("B2B_Companies", f"COMP#{company_id}", "PROFILE")
+            if comp_rec:
+                kyb_status = str(comp_rec.get("kyb_status") or kyb_status)
+                company_name = str(comp_rec.get("company_name") or comp_rec.get("name") or "")
+        elif company_id == "PLATFORM":
+            company_name = "Sàn OfficeHub B2B"
+        if shop_id:
+            shop_rec = db.get_item("Shops", f"SHOP#{shop_id}", "PROFILE")
+            if shop_rec:
+                shop_status = str(shop_rec.get("status") or "ACTIVE")
+                if not company_name or company_id == "PLATFORM":
+                    company_name = str(shop_rec.get("shop_name") or shop_rec.get("name") or company_name)
+    except Exception:
+        pass
+
+    return CurrentUser(
+        user_id=user_id,
+        company_id=company_id,
+        role=role,
+        shop_id=shop_id,
+        shop_status=shop_status,
+        kyb_status=kyb_status,
+        auto_approve_limit=auto_approve_limit,
+        display_name=display_name,
+        company_name=company_name,
+        email=email,
+    )
+
+
 def resolve_user_from_headers(
     authorization: str | None = None,
     x_demo_user: str | None = None,
 ) -> CurrentUser:
-    """Resolve CurrentUser from X-Demo-User (DEMO_MODE) or Cognito Bearer JWT."""
+    """Resolve CurrentUser: prioritizes Authorization Bearer JWT, falls back to X-Demo-User in DEMO_MODE."""
     settings = get_settings()
+
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization.split(" ", 1)[1].strip()
+        from backend.common.security import decode_access_token
+
+        try:
+            claims = decode_access_token(token)
+            return _resolve_from_hs256_claims(claims)
+        except UnauthorizedError:
+            if settings.demo_mode:
+                raise
+            # In AWS mode, fall back to API Gateway pre-verified Cognito JWT claims
+            claims = _decode_jwt_payload_unverified(token)
+            groups = claims.get("cognito:groups") or []
+            role_raw = groups[0] if isinstance(groups, list) and groups else claims.get("custom:role", "REQUESTER")
+            try:
+                role = Role(role_raw)
+            except ValueError as exc:
+                raise ForbiddenError(f"Unsupported role '{role_raw}'") from exc
+            return CurrentUser(
+                user_id=str(claims.get("sub") or claims.get("username") or ""),
+                company_id=str(claims.get("custom:company_id") or ""),
+                role=role,
+                shop_id=claims.get("custom:shop_id"),
+                kyb_status=str(claims.get("custom:kyb_status") or "VERIFIED"),
+                display_name=str(claims.get("name") or claims.get("email") or ""),
+                email=str(claims.get("email") or ""),
+            )
 
     if settings.demo_mode:
         user_key = (x_demo_user or "u-sv-req").strip()
@@ -168,26 +259,7 @@ def resolve_user_from_headers(
                 pass
         return user
 
-    if not authorization or not authorization.lower().startswith("bearer "):
-        raise UnauthorizedError("Missing Authorization Bearer token")
-
-    token = authorization.split(" ", 1)[1].strip()
-    claims = _decode_jwt_payload_unverified(token)
-    groups = claims.get("cognito:groups") or []
-    role_raw = groups[0] if isinstance(groups, list) and groups else claims.get("custom:role", "REQUESTER")
-    try:
-        role = Role(role_raw)
-    except ValueError as exc:
-        raise ForbiddenError(f"Unsupported role '{role_raw}'") from exc
-
-    return CurrentUser(
-        user_id=str(claims.get("sub") or claims.get("username") or ""),
-        company_id=str(claims.get("custom:company_id") or ""),
-        role=role,
-        shop_id=claims.get("custom:shop_id"),
-        kyb_status=str(claims.get("custom:kyb_status") or "VERIFIED"),
-        display_name=str(claims.get("name") or claims.get("email") or ""),
-    )
+    raise UnauthorizedError("Missing Authorization Bearer token")
 
 
 def get_current_user(

@@ -172,10 +172,31 @@ PERSON_A_TABLES: dict[str, TableSchema] = {
     "Purchase_Requests": TableSchema(base_name="Purchase_Requests", owner="A"),
 }
 
+# Extended tables for Phase B1.2 (Buyer Notifications, Address/VAT Book, Wallet Top-ups/Credit Repay)
+EXTENDED_TABLES: dict[str, TableSchema] = {
+    "Buyer_Notifications": TableSchema(
+        base_name="Buyer_Notifications",
+        owner="B",
+        description="Real-time notifications for B2B buyers (KYB, PR, RFQ bids, delivery, RMA refunds)",
+    ),
+    "Company_Addresses": TableSchema(
+        base_name="Company_Addresses",
+        owner="B",
+        description="B2B shipping address book (ADDR#...) and VAT invoice profile (INVOICE_INFO)",
+    ),
+    "Wallet_Topups": TableSchema(
+        base_name="Wallet_Topups",
+        ttl_attr="expires_at",
+        owner="B",
+        description="Pending VietQR top-up and Net-30 credit repayment sessions with 15-minute TTL",
+    ),
+}
+
 ALL_TABLES: dict[str, TableSchema] = {
     **PERSON_B_TABLES,
     **REFERENCE_TABLES,
     **PERSON_A_TABLES,
+    **EXTENDED_TABLES,
 }
 
 PARQUET_ORDERS_SQLITE_DDL = """

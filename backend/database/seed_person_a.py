@@ -15,12 +15,15 @@ import time
 from typing import Dict
 
 from backend.common.db import LocalDynamoDBStore, get_db
+from backend.common.security import hash_password
+
+_DEFAULT_DEMO_PASSWORD_HASH = hash_password("123456")
 
 VIETQR_CONFIG = {
     "bankId": "vietcombank",
     "bankName": "Ngân hàng TMCP Ngoại thương Việt Nam (Vietcombank)",
     "accountNo": "9344566957",
-    "accountName": "SAN TMDT OFFICEHUB B2B",
+    "accountName": "TRAN THANH LUON",
     "template": "compact2",
     "qrEndpoint": "https://img.vietqr.io/image",
 }
@@ -421,20 +424,20 @@ def seed_all(db: LocalDynamoDBStore | None = None, reset: bool = True) -> Dict[s
     for comp in companies:
         _merge_put(store, "B2B_Companies", comp)
 
-    # 5. B2B_Users
+    # 5. B2B_Users (with email + password_hash for real Auth in Phase B1.2)
     users = [
-        ("COMP-001", "u-sv-req", "Nguyễn Văn Mua (Sao Việt)", "REQUESTER", 5000000, None),
-        ("COMP-001", "u-sv-appr", "Trần Thị Duyệt (Sao Việt)", "APPROVER", None, None),
-        ("COMP-001", "u-sv-acc", "Lê Văn Kế Toán (Sao Việt)", "ACCOUNTANT", 0, None),
-        ("COMP-001", "u-sv-admin", "Phạm Admin (Sao Việt)", "COMP_ADMIN", None, None),
-        ("COMP-002", "u-bm-req", "Hoàng Bình Minh", "REQUESTER", 20000000, None),
-        ("COMP-003", "u-tp-admin", "Đỗ Tân Phát", "COMP_ADMIN", 0, None),
-        ("PLATFORM", "u-ap-owner", "Chủ Shop An Phát", "SHOP_OWNER", None, "SHOP-ANPHAT"),
-        ("PLATFORM", "u-ml-owner", "Chủ Shop Minh Long", "SHOP_OWNER", None, "SHOP-MINHLONG"),
-        ("PLATFORM", "u-hg-owner", "Chủ Shop Hoàng Gia", "SHOP_OWNER", None, "SHOP-HOANGGIA"),
-        ("PLATFORM", "u-platform", "Admin Sàn OfficeHub", "PLATFORM_ADMIN", None, None),
+        ("COMP-001", "u-sv-req", "muahang@saoviet.vn", "Nguyễn Văn Mua (Sao Việt)", "REQUESTER", 5000000, None),
+        ("COMP-001", "u-sv-appr", "duyet@saoviet.vn", "Trần Thị Duyệt (Sao Việt)", "APPROVER", None, None),
+        ("COMP-001", "u-sv-acc", "ketoan@saoviet.vn", "Lê Văn Kế Toán (Sao Việt)", "ACCOUNTANT", 0, None),
+        ("COMP-001", "u-sv-admin", "admin@saoviet.vn", "Phạm Admin (Sao Việt)", "COMP_ADMIN", None, None),
+        ("COMP-002", "u-bm-req", "binhminh@company.vn", "Hoàng Bình Minh", "REQUESTER", 20000000, None),
+        ("COMP-003", "u-tp-admin", "tanphat@company.vn", "Đỗ Tân Phát", "COMP_ADMIN", 0, None),
+        ("PLATFORM", "u-ap-owner", "anphat@officehub.vn", "Chủ Shop An Phát", "SHOP_OWNER", None, "SHOP-ANPHAT"),
+        ("PLATFORM", "u-ml-owner", "minhlong@officehub.vn", "Chủ Shop Minh Long", "SHOP_OWNER", None, "SHOP-MINHLONG"),
+        ("PLATFORM", "u-hg-owner", "hoanggia@officehub.vn", "Chủ Shop Hoàng Gia", "SHOP_OWNER", None, "SHOP-HOANGGIA"),
+        ("PLATFORM", "u-platform", "admin@officehub.vn", "Admin Sàn OfficeHub", "PLATFORM_ADMIN", None, None),
     ]
-    for comp_id, user_id, full_name, role, auto_limit, shop_id in users:
+    for comp_id, user_id, email, full_name, role, auto_limit, shop_id in users:
         store.put_item(
             "B2B_Users",
             {
@@ -442,6 +445,8 @@ def seed_all(db: LocalDynamoDBStore | None = None, reset: bool = True) -> Dict[s
                 "sk": f"USER#{user_id}",
                 "user_id": user_id,
                 "company_id": comp_id,
+                "email": email,
+                "password_hash": _DEFAULT_DEMO_PASSWORD_HASH,
                 "cognito_sub": f"sub-{user_id}",
                 "full_name": full_name,
                 "role": role,
@@ -450,6 +455,56 @@ def seed_all(db: LocalDynamoDBStore | None = None, reset: bool = True) -> Dict[s
                 "created_at": now,
             },
         )
+
+    # 5b. Company_Addresses (Default shipping addresses & VAT invoice profiles)
+    default_addresses = [
+        {
+            "pk": "COMP#COMP-001",
+            "sk": "ADDR#ADDR-SV-01",
+            "address_id": "ADDR-SV-01",
+            "company_id": "COMP-001",
+            "label": "Trụ sở chính - Quận 1",
+            "recipient_name": "Nguyễn Văn Mua",
+            "phone": "0901234567",
+            "address_line": "Tầng 12, Tòa nhà Bitexco, Quận 1, TP.HCM",
+            "is_default": True,
+            "created_at": now,
+        },
+        {
+            "pk": "COMP#COMP-001",
+            "sk": "INVOICE_INFO",
+            "company_id": "COMP-001",
+            "company_name": "Công ty TNHH Phần mềm Sao Việt",
+            "tax_code": "0311111111",
+            "tax_address": "Tầng 12, Tòa nhà Bitexco, Quận 1, TP.HCM",
+            "invoice_email": "ketoan@saoviet.vn",
+            "updated_at": now,
+        },
+        {
+            "pk": "COMP#COMP-002",
+            "sk": "ADDR#ADDR-BM-01",
+            "address_id": "ADDR-BM-01",
+            "company_id": "COMP-002",
+            "label": "Văn phòng Bình Minh - Quận 3",
+            "recipient_name": "Hoàng Bình Minh",
+            "phone": "0902345678",
+            "address_line": "120 Nguyễn Thị Minh Khai, Quận 3, TP.HCM",
+            "is_default": True,
+            "created_at": now,
+        },
+        {
+            "pk": "COMP#COMP-002",
+            "sk": "INVOICE_INFO",
+            "company_id": "COMP-002",
+            "company_name": "Công ty CP Xây dựng Bình Minh",
+            "tax_code": "0312222222",
+            "tax_address": "120 Nguyễn Thị Minh Khai, Quận 3, TP.HCM",
+            "invoice_email": "binhminh@company.vn",
+            "updated_at": now,
+        },
+    ]
+    for addr in default_addresses:
+        store.put_item("Company_Addresses", addr)
 
     # 6. Contract_Prices (Priority Tier 2 sample for COMP-001)
     store.put_item(

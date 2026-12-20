@@ -24,9 +24,16 @@ def generate_vietqr_payload(
     order_id: str,
     amount: int,
     expires_in_seconds: int = 900,
+    *,
+    memo_override: str | None = None,
+    purpose: str = "ORDER_PAYMENT",
 ) -> Dict[str, Any]:
     """
-    Generate VietQR dynamic payment payload & image URL for an order.
+    Generate VietQR dynamic payment payload & image URL.
+    Supports:
+    - ORDER_PAYMENT (default memo `DH-{orderId}`)
+    - WALLET_TOPUP  (memo_override `TOPUP-{companyId}-{code}`)
+    - CREDIT_REPAY  (memo_override `REPAY-{companyId}-{code}`)
     """
     if amount <= 0:
         raise ValueError(f"VietQR amount must be positive, got {amount}")
@@ -37,7 +44,7 @@ def generate_vietqr_payload(
     template = VIETQR_CONFIG["template"]
     endpoint = VIETQR_CONFIG["qrEndpoint"]
 
-    memo = build_transfer_memo(order_id)
+    memo = memo_override.strip().upper() if memo_override else build_transfer_memo(order_id)
     qr_url = (
         f"{endpoint}/{bank_id}-{account_no}-{template}.png"
         f"?amount={int(amount)}"
@@ -48,6 +55,7 @@ def generate_vietqr_payload(
     now = int(time.time())
     return {
         "orderId": order_id,
+        "purpose": purpose,
         "bankId": bank_id,
         "bankName": VIETQR_CONFIG["bankName"],
         "accountNo": account_no,

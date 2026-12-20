@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, Check, DollarSign, ShieldAlert, Store, X } from 'lucide-react';
+import { Building2, Check, DollarSign, Download, ShieldAlert, Store, X } from 'lucide-react';
 import { formatVnd, StatusBadge } from '../../components/layout/StatusBadge';
 import {
   ecosystemApi,
@@ -7,6 +7,7 @@ import {
   SupportTicketItem,
 } from '../../services/ecosystemApi';
 import { useAuthStore } from '../../stores/authStore';
+import { exportToCsv } from '../../utils/csvExport';
 
 export const AdminOperationsPage: React.FC = () => {
   const activeUser = useAuthStore((s) => s.activeUser);
@@ -237,11 +238,33 @@ export const AdminOperationsPage: React.FC = () => {
             <DollarSign className="h-4 w-4 text-emerald-600" />
             3. Bảng Đối Soát Doanh Thu & Giải Ngân Shop
           </h2>
-          <div className="flex flex-wrap gap-3 text-xs font-semibold">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
             <span>Tổng Gross: {formatVnd(summary.totalGross)}</span>
             <span className="text-indigo-700">Hoa hồng sàn: {formatVnd(summary.totalCommission)}</span>
             <span className="text-rose-600">Trừ khiếu nại: {formatVnd(summary.totalDisputeDeduction)}</span>
             <span className="text-emerald-700">Thực chi Shop: {formatVnd(summary.totalNetPayout)}</span>
+            <button
+              type="button"
+              onClick={() =>
+                exportToCsv(
+                  'doi-soat-payout-toan-san.csv',
+                  ['Ma doi soat', 'Shop', 'Ma don', 'Gross', 'Hoa hong', 'Tru boi thuong', 'Thuc nhan', 'Trang thai'],
+                  settlements.map((st) => [
+                    st.settlement_id,
+                    st.shop_id,
+                    st.order_id,
+                    st.gross_amount,
+                    st.commission_amount,
+                    st.dispute_deduction,
+                    st.net_payout,
+                    st.status,
+                  ]),
+                )
+              }
+              className="inline-flex items-center gap-1 rounded-lg border border-orange-300 bg-orange-50 px-2.5 py-1 text-orange-700 hover:bg-orange-100"
+            >
+              <Download className="h-3.5 w-3.5" /> Xuất CSV
+            </button>
           </div>
         </div>
         <div className="mt-3 overflow-x-auto">

@@ -590,6 +590,56 @@ Resources:
             Path: /{proxy+}
             Method: ANY
 
+  OfficeHubMediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'oh-${Stage}-media-assets-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ['*']
+            AllowedMethods: [GET, PUT, HEAD]
+            AllowedOrigins: ['*']
+            MaxAge: 3000
+
+  OfficeHubMediaCdn:
+    Type: AWS::CloudFront::Distribution
+    Condition: CreatePaidAddons
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub 'OfficeHub B2B Media CDN (${Stage})'
+        Origins:
+          - Id: MediaS3Origin
+            DomainName: !GetAtt OfficeHubMediaBucket.RegionalDomainName
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: MediaS3Origin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          ForwardedValues:
+            QueryString: false
+
+  UploadsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'officehub-uploads-${Stage}'
+      CodeUri: ../
+      Handler: backend.api.uploads.lambda_handler
+      Description: Presigned S3 URL generator for product/shop/KYB media uploads
+      Environment:
+        Variables:
+          MEDIA_BUCKET: !Ref OfficeHubMediaBucket
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref OfficeHubMediaBucket
+
 Outputs:
   EventBusName:
     Value: !Ref OfficeHubEventBus
@@ -605,3 +655,8 @@ Outputs:
     Value: !Sub 'https://${OfficeHubHttpApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}'
   CheckoutSagaArn:
     Value: !Ref CheckoutSagaStateMachine
+  MediaBucketName:
+    Value: !Ref OfficeHubMediaBucket
+  MediaCdnDomain:
+    Condition: CreatePaidAddons
+    Value: !GetAtt OfficeHubMediaCdn.DomainName

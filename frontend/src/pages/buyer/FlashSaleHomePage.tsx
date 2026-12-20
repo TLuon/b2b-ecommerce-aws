@@ -20,6 +20,7 @@ function formatCountdown(sec: number): string {
 
 export const FlashSaleHomePage: React.FC = () => {
   const activeUser = useAuthStore((s) => s.activeUser);
+  const requireAuthOrRun = useAuthStore((s) => s.requireAuthOrRun);
   const addItems = useCartStore((s) => s.addItems);
 
   const [campaigns, setCampaigns] = useState<FlashSaleCampaign[]>([]);
@@ -83,30 +84,32 @@ export const FlashSaleHomePage: React.FC = () => {
     return () => window.clearInterval(timer);
   }, []);
 
-  const handleClaimFlashSale = async (c: FlashSaleCampaign) => {
-    setClaimMsg(null);
-    setClaimErr(null);
-    try {
-      const res = await ecosystemApi.claimFlashSale(c.campaignId, c.skuCode, 1);
-      addItems(
-        [
-          {
-            shopId: c.shopId,
-            skuCode: c.skuCode,
-            name: c.productName,
-            qty: 1,
-            unitPrice: c.flashPrice,
-          },
-        ],
-        `Flash Sale (${res.latencyMs}ms @ ${res.cacheMode})`,
-      );
-      setClaimMsg(
-        `Giữ suất Flash Sale ${c.skuCode} thành công (${res.latencyMs}ms tại tầng ${res.cacheMode}). Còn lại: ${res.remainingQty}/${c.totalQuota}.`,
-      );
-      await loadPageData();
-    } catch (err) {
-      setClaimErr(err instanceof Error ? err.message : 'Săn Flash Sale thất bại');
-    }
+  const handleClaimFlashSale = (c: FlashSaleCampaign) => {
+    requireAuthOrRun(async () => {
+      setClaimMsg(null);
+      setClaimErr(null);
+      try {
+        const res = await ecosystemApi.claimFlashSale(c.campaignId, c.skuCode, 1);
+        addItems(
+          [
+            {
+              shopId: c.shopId,
+              skuCode: c.skuCode,
+              name: c.productName,
+              qty: 1,
+              unitPrice: c.flashPrice,
+            },
+          ],
+          `Flash Sale (${res.latencyMs}ms @ ${res.cacheMode})`,
+        );
+        setClaimMsg(
+          `Giữ suất Flash Sale ${c.skuCode} thành công (${res.latencyMs}ms tại tầng ${res.cacheMode}). Còn lại: ${res.remainingQty}/${c.totalQuota}.`,
+        );
+        await loadPageData();
+      } catch (err) {
+        setClaimErr(err instanceof Error ? err.message : 'Săn Flash Sale thất bại');
+      }
+    });
   };
 
   const handleAiSearch = async (e: React.FormEvent) => {
@@ -168,17 +171,19 @@ export const FlashSaleHomePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
-                      addItems(
-                        [
-                          {
-                            shopId: item.shopId,
-                            skuCode: item.skuCode,
-                            name: item.name,
-                            qty: item.moq,
-                            unitPrice: item.basePrice,
-                          },
-                        ],
-                        'Tìm kiếm AI',
+                      requireAuthOrRun(() =>
+                        addItems(
+                          [
+                            {
+                              shopId: item.shopId,
+                              skuCode: item.skuCode,
+                              name: item.name,
+                              qty: item.moq,
+                              unitPrice: item.basePrice,
+                            },
+                          ],
+                          'Tìm kiếm AI',
+                        ),
                       )
                     }
                     className="inline-flex items-center gap-1 rounded bg-slate-900 px-2.5 py-1 font-semibold text-white hover:bg-slate-800"
@@ -305,15 +310,17 @@ export const FlashSaleHomePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() =>
-                    addItems(
-                      b.items.map((i) => ({
-                        shopId: i.shopId,
-                        skuCode: i.skuCode,
-                        name: i.name,
-                        qty: i.qty,
-                        unitPrice: i.unitPrice,
-                      })),
-                      b.name,
+                    requireAuthOrRun(() =>
+                      addItems(
+                        b.items.map((i) => ({
+                          shopId: i.shopId,
+                          skuCode: i.skuCode,
+                          name: i.name,
+                          qty: i.qty,
+                          unitPrice: i.unitPrice,
+                        })),
+                        b.name,
+                      ),
                     )
                   }
                   className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
@@ -344,9 +351,11 @@ export const FlashSaleHomePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() =>
-                    addItems(
-                      [{ shopId: r.shopId, skuCode: r.skuCode, name: r.name, qty: r.moq, unitPrice: r.basePrice }],
-                      'Gợi ý CDP',
+                    requireAuthOrRun(() =>
+                      addItems(
+                        [{ shopId: r.shopId, skuCode: r.skuCode, name: r.name, qty: r.moq, unitPrice: r.basePrice }],
+                        'Gợi ý CDP',
+                      ),
                     )
                   }
                   className="rounded border border-slate-300 px-2 py-1 font-semibold hover:bg-slate-50"

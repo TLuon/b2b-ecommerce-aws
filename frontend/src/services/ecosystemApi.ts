@@ -568,4 +568,332 @@ export const ecosystemApi = {
       orderStatus?: string;
       steps: Array<Record<string, unknown>>;
     }>(`/api/v1/sagas/${encodeURIComponent(orderId)}/trace`),
+
+  // === Phase B1.2: Real Auth, Financial Flows, Profile, Buyer Notifications & Dashboards ===
+  authLogin: (email: string, password: string) =>
+    apiRequest<AuthTokenResponse>('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+
+  authRegisterBuyer: (payload: RegisterBuyerInput) =>
+    apiRequest<AuthTokenResponse & { message: string }>('/api/v1/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  authRegisterShop: (payload: Record<string, unknown>) =>
+    apiRequest<AuthTokenResponse & { shop: Record<string, unknown>; message: string }>(
+      '/api/v1/auth/register-shop',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  authMe: () => apiRequest<{ user: AuthUserProfile }>('/api/v1/auth/me'),
+
+  authChangePassword: (currentPassword: string, newPassword: string) =>
+    apiRequest<{ ok: boolean; message: string }>('/api/v1/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+
+  walletTopupInit: (amount: number) =>
+    apiRequest<{
+      topupId: string;
+      companyId: string;
+      amount: number;
+      status: string;
+      vietqr: VietQRPayload;
+    }>('/api/v1/wallet/topup/init', {
+      method: 'POST',
+      body: JSON.stringify({ amount }),
+    }),
+
+  walletTopupConfirm: (topupId: string, gatewayRef?: string) =>
+    apiRequest<{
+      topupId: string;
+      companyId: string;
+      amount: number;
+      newBalance: number;
+      status: string;
+      txnId?: string;
+    }>('/api/v1/wallet/topup/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ topupId, gatewayRef }),
+    }),
+
+  repayCreditInit: (amount: number) =>
+    apiRequest<{
+      repayId: string;
+      companyId: string;
+      amount: number;
+      usedCredit: number;
+      status: string;
+      vietqr: VietQRPayload;
+    }>('/api/v1/wallet/repay-credit/init', {
+      method: 'POST',
+      body: JSON.stringify({ amount }),
+    }),
+
+  repayCredit: (payload: {
+    paymentMethod: 'WALLET' | 'VIETQR';
+    amount?: number;
+    repayId?: string;
+    gatewayRef?: string;
+  }) =>
+    apiRequest<{
+      companyId: string;
+      paymentMethod: string;
+      repaidAmount: number;
+      creditLimit: number;
+      usedCredit: number;
+      lockedCredit: number;
+      availableCredit: number;
+      walletBalance: number;
+      status: string;
+    }>('/api/v1/wallet/repay-credit', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  listOrders: (params?: {
+    companyId?: string;
+    status?: string;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.companyId) qs.set('companyId', params.companyId);
+    if (params?.status) qs.set('status', params.status);
+    if (params?.search) qs.set('search', params.search);
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.pageSize) qs.set('pageSize', String(params.pageSize));
+    const q = qs.toString();
+    return apiRequest<{
+      orders: Array<Record<string, unknown>>;
+      items: Array<Record<string, unknown>>;
+      count: number;
+      pagination: PaginationMeta;
+    }>(`/api/v1/orders${q ? `?${q}` : ''}`);
+  },
+
+  cancelOrder: (orderId: string, reason: string) =>
+    apiRequest<{
+      ok: boolean;
+      orderId: string;
+      orderStatus: string;
+      reason: string;
+      notifiedShops: string[];
+    }>(`/api/v1/orders/${encodeURIComponent(orderId)}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  getOrderInvoices: (orderId: string) =>
+    apiRequest<{
+      orderId: string;
+      orderStatus: string;
+      buyer: Record<string, unknown>;
+      invoices: Array<Record<string, unknown>>;
+    }>(`/api/v1/orders/${encodeURIComponent(orderId)}/invoices`),
+
+  listAddresses: () =>
+    apiRequest<{ companyId: string; addresses: CompanyAddress[]; count: number }>(
+      '/api/v1/profile/addresses',
+    ),
+
+  createAddress: (payload: {
+    label: string;
+    recipientName: string;
+    phone: string;
+    addressLine: string;
+    isDefault: boolean;
+  }) =>
+    apiRequest<{ address: CompanyAddress }>('/api/v1/profile/addresses', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateAddress: (
+    addressId: string,
+    payload: {
+      label: string;
+      recipientName: string;
+      phone: string;
+      addressLine: string;
+      isDefault: boolean;
+    },
+  ) =>
+    apiRequest<{ address: CompanyAddress }>(
+      `/api/v1/profile/addresses/${encodeURIComponent(addressId)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  deleteAddress: (addressId: string) =>
+    apiRequest<{ ok: boolean; addressId: string }>(
+      `/api/v1/profile/addresses/${encodeURIComponent(addressId)}`,
+      { method: 'DELETE' },
+    ),
+
+  getInvoiceInfo: () => apiRequest<{ invoiceInfo: InvoiceProfile }>('/api/v1/profile/invoice-info'),
+
+  updateInvoiceInfo: (payload: {
+    companyName: string;
+    taxCode: string;
+    taxAddress: string;
+    invoiceEmail: string;
+  }) =>
+    apiRequest<{ invoiceInfo: InvoiceProfile }>('/api/v1/profile/invoice-info', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  listBuyerNotifications: (page = 1, pageSize = 10) =>
+    apiRequest<{
+      companyId: string;
+      unreadCount: number;
+      notifications: BuyerNotification[];
+      items: BuyerNotification[];
+      pagination: PaginationMeta;
+    }>(`/api/v1/notifications?page=${page}&pageSize=${pageSize}`),
+
+  markBuyerNotificationRead: (notifId: string) =>
+    apiRequest<{ ok: boolean; unreadCount: number }>(
+      `/api/v1/notifications/${encodeURIComponent(notifId)}/read`,
+      { method: 'PATCH' },
+    ),
+
+  markAllBuyerNotificationsRead: () =>
+    apiRequest<{ ok: boolean; markedCount: number; unreadCount: number }>(
+      '/api/v1/notifications/read-all',
+      { method: 'PATCH' },
+    ),
+
+  adminDashboardSummary: () =>
+    apiRequest<AdminDashboardSummary>('/api/v1/admin/dashboard/summary'),
+
+  sellerDashboardSummary: () =>
+    apiRequest<SellerDashboardSummary>('/api/v1/seller/dashboard/summary'),
 };
+
+export interface PaginationMeta {
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+  hasPrev: boolean;
+  hasNext: boolean;
+}
+
+export interface VietQRPayload {
+  orderId: string;
+  purpose?: string;
+  bankId: string;
+  bankName: string;
+  accountNo: string;
+  accountName: string;
+  amount: number;
+  memo: string;
+  vietqrUrl: string;
+  createdAt: number;
+  expiresAt: number;
+}
+
+export interface AuthUserProfile {
+  userId: string;
+  email: string;
+  fullName: string;
+  role: string;
+  companyId: string;
+  companyName: string;
+  kybStatus: string;
+  autoApproveLimit: number | null;
+  shopId: string | null;
+  shopName: string | null;
+  shopStatus: string | null;
+  creditLimit: number;
+  availableCredit: number;
+  walletBalance: number;
+  rewardPoints: number;
+  membershipTier: string;
+}
+
+export interface AuthTokenResponse {
+  accessToken: string;
+  tokenType: string;
+  expiresIn: number;
+  user: AuthUserProfile;
+}
+
+export interface RegisterBuyerInput {
+  fullName: string;
+  email: string;
+  password: string;
+  companyName: string;
+  taxCode: string;
+  address?: string;
+  phone?: string;
+}
+
+export interface CompanyAddress {
+  address_id: string;
+  company_id: string;
+  label: string;
+  recipient_name: string;
+  phone: string;
+  address_line: string;
+  is_default: boolean;
+}
+
+export interface InvoiceProfile {
+  company_id: string;
+  company_name: string;
+  tax_code: string;
+  tax_address: string;
+  invoice_email: string;
+}
+
+export interface BuyerNotification {
+  notification_id: string;
+  company_id: string;
+  notif_type: string;
+  ref_id?: string | null;
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: number;
+}
+
+export interface AdminDashboardSummary {
+  totalGmv: number;
+  totalCommission: number;
+  totalOrders: number;
+  confirmedOrders: number;
+  pendingKybCount: number;
+  pendingShopsCount: number;
+  pendingProductsCount: number;
+  openDisputesCount: number;
+  pendingPayoutCount: number;
+  pendingPayoutAmount: number;
+}
+
+export interface SellerDashboardSummary {
+  shopId: string;
+  shopName: string;
+  shopStatus: string;
+  pendingOrdersCount: number;
+  inTransitOrdersCount: number;
+  deliveredOrdersCount: number;
+  totalRevenue: number;
+  pendingSettlementAmount: number;
+  paidOutAmount: number;
+  totalProductsCount: number;
+  pendingProductApprovalsCount: number;
+  unreadNotificationsCount: number;
+}

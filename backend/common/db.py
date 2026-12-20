@@ -43,6 +43,9 @@ ALL_TABLES = [
     "Support_Tickets",
     "Customer_Behavior_Events",
     "Purchase_Requests",
+    "Buyer_Notifications",
+    "Company_Addresses",
+    "Wallet_Topups",
 ]
 
 TTL_FIELDS = ("expires_at", "expiration", "ttl_retention")

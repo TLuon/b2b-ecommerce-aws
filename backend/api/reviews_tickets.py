@@ -372,6 +372,27 @@ def admin_resolve_ticket(
             expected_version=current_version,
         )
 
+    from backend.api.profile_notifications import push_buyer_notification
+
+    if payload.decision == "APPROVE_REFUND":
+        push_buyer_notification(
+            str(ticket.get("company_id") or ""),
+            title=f"Khiếu nại {ticket_id} đã được duyệt hoàn tiền",
+            message=f"Admin Sàn đã hoàn {int(ticket.get('approved_refund_amount', 0)):,}đ vào Ví OfficeHub cho đơn {ticket.get('order_id')}.",
+            notif_type="RMA_REFUNDED",
+            ref_id=ticket_id,
+            db=client,
+        )
+    else:
+        push_buyer_notification(
+            str(ticket.get("company_id") or ""),
+            title=f"Khiếu nại {ticket_id} đã có kết quả xử lý",
+            message=f"Admin Sàn đã từ chối yêu cầu hoàn tiền cho đơn {ticket.get('order_id')}. Ghi chú: {admin_note}",
+            notif_type="RMA_REJECTED",
+            ref_id=ticket_id,
+            db=client,
+        )
+
     return {
         "ticket": ticket,
         "walletRefund": wallet_refund_info,

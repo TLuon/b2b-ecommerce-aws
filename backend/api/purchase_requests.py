@@ -181,6 +181,19 @@ def approve_purchase_request(pr_id: str, req: ApprovePRRequest):
         },
     )
 
+    from backend.api.profile_notifications import push_buyer_notification
+
+    push_buyer_notification(
+        company_id,
+        title=f"Yêu cầu mua hàng {pr_id} đã được phê duyệt",
+        message=(
+            f"{approver['full_name']} đã duyệt PR {pr_id}. "
+            f"Mã đơn hàng: {saga_res.get('orderId') or 'Đang xử lý'}."
+        ),
+        notif_type="PR_APPROVED",
+        ref_id=pr_id,
+    )
+
     return {
         "purchaseRequest": updated_pr,
         "sagaResult": saga_res,
@@ -215,5 +228,14 @@ def reject_purchase_request(pr_id: str, req: RejectPRRequest):
             "approved_by": req.approverUserId,
             "reject_reason": req.reason,
         },
+    )
+    from backend.api.profile_notifications import push_buyer_notification
+
+    push_buyer_notification(
+        company_id,
+        title=f"Yêu cầu mua hàng {pr_id} bị từ chối",
+        message=f"Lý do từ chối: {req.reason or 'Không đạt tiêu chuẩn phê duyệt.'}",
+        notif_type="PR_REJECTED",
+        ref_id=pr_id,
     )
     return {"purchaseRequest": updated_pr}

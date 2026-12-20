@@ -85,13 +85,27 @@ def update_company_credit(
         updates["payment_terms"] = payload.payment_terms
 
     current_version = int(company.get("version", 1))
-    return client.update_item_with_version(
+    updated = client.update_item_with_version(
         "B2B_Companies",
         f"COMP#{company_id}",
         "PROFILE",
         updates,
         expected_version=current_version,
     )
+    from backend.api.profile_notifications import push_buyer_notification
+
+    push_buyer_notification(
+        company_id,
+        title="Hồ sơ KYB & Hạn mức tín dụng đã được cập nhật",
+        message=(
+            f"Admin Sàn đã cập nhật trạng thái KYB: {updated.get('kyb_status')} "
+            f"| Hạn mức Net-30: {int(updated.get('credit_limit', 0)):,}đ."
+        ),
+        notif_type="KYB_UPDATE",
+        ref_id=company_id,
+        db=client,
+    )
+    return updated
 
 
 def list_shops_admin(user: CurrentUser, *, db: BaseDatabaseClient | None = None) -> list[dict[str, Any]]:

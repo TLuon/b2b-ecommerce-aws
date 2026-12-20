@@ -117,9 +117,9 @@
 ---
 
 ## 4. Checklist Nghiệm thu của Thành viên B (60%)
-- [ ] Đăng nhập/Đăng ký thật cho 1 Admin, 3 Shop, Khách hàng mới + Đổi mật khẩu + `ProtectedRoute` chặn truy cập chéo URL.
-- [ ] Popup `LoginModal` tự bật khi Guest bấm Thêm giỏ/Mua ngay ở trang của A và tự thêm vào giỏ sau khi login.
-- [ ] Thanh toán **VietQR Vietcombank — `9344566957` — `TRAN THANH LUON`** hoạt động cho cả Đặt hàng, Nạp tiền Ví (`Top-up`), và Trả công nợ Net-30 (`Repay`).
-- [ ] Khách hàng tự Hủy đơn (`C3→C2→C1`), Xem & In/Tải Hóa đơn VAT (`HD-...`), dùng Sổ địa chỉ, nhận Chuông thông báo Buyer.
-- [ ] Portal Shop xử lý đơn (`Deliver` xuất Hóa đơn & Đối soát) + Xuất CSV; Portal Admin duyệt KYB, Trọng tài, Payout + Xuất CSV + Cloud Ops.
-- [ ] `pytest tests/unit/ -v`, `run_local_flash_load.py`, và `cd frontend; & npm.cmd run build` đạt **100% PASS / 0 lỗi**.
+- [x] Đăng nhập/Đăng ký thật cho 1 Admin, 3 Shop, Khách hàng mới + Đổi mật khẩu + `ProtectedRoute` chặn truy cập chéo URL.
+- [x] Popup `LoginModal` tự bật khi Guest bấm Thêm giỏ/Mua ngay ở trang của A và tự thêm vào giỏ sau khi login.
+- [x] Thanh toán **VietQR Vietcombank — `9344566957` — `TRAN THANH LUON`** hoạt động cho cả Đặt hàng, Nạp tiền Ví (`Top-up`), và Trả công nợ Net-30 (`Repay`).
+- [x] Khách hàng tự Hủy đơn (`C3→C2→C1`), Xem & In/Tải Hóa đơn VAT (`HD-...`), dùng Sổ địa chỉ, nhận Chuông thông báo Buyer.
+- [x] Portal Shop xử lý đơn (`Deliver` xuất Hóa đơn & Đối soát) + Xuất CSV; Portal Admin duyệt KYB, Trọng tài, Payout + Xuất CSV + Cloud Ops.
+- [x] `pytest tests/unit/ -v`, `run_local_flash_load.py`, và `cd frontend; & npm.cmd run build` đạt **100% PASS / 0 lỗi**.

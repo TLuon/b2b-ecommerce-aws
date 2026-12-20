@@ -5,9 +5,11 @@ from __future__ import annotations
 from backend.api.admin import router as admin_router
 from backend.api.ai_copilot import router as ai_copilot_router
 from backend.api.analytics import router as analytics_router
+from backend.api.auth import router as auth_router
 from backend.api.chat import router as chat_router
 from backend.api.event_handlers import handle_order_confirmed, wire_phase_b4_event_handlers
 from backend.api.flash_sales import router as flash_sales_router
+from backend.api.profile_notifications import router as profile_notifications_router
 from backend.api.reviews_tickets import router as reviews_tickets_router
 from backend.api.tenders import router as tenders_router
 from backend.api.vouchers import apply_vouchers, router as vouchers_router
@@ -89,6 +91,8 @@ __all__ = [
     "ai_copilot_router",
     "analytics_router",
     "admin_router",
+    "auth_router",
+    "profile_notifications_router",
     "handle_order_confirmed",
     "wire_phase_b1_contracts",
     "wire_phase_b4_event_handlers",

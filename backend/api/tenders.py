@@ -208,6 +208,20 @@ def submit_tender_bid(
     all_bids = client.query("Tender_Bids", f"TENDER#{tender_id}", sk_prefix="BID#")
     tender["bids_count"] = len(all_bids)
     client.put_item("B2B_Tenders", tender)
+
+    from backend.api.profile_notifications import push_buyer_notification
+
+    push_buyer_notification(
+        str(tender.get("creator_company_id") or ""),
+        title=f"Gói thầu {tender_id} có báo giá mới",
+        message=(
+            f"{bid_item['shop_name']} vừa gửi báo giá {bid_item['total_bid_amount']:,}đ "
+            f"(giao trong {bid_item['delivery_days']} ngày)."
+        ),
+        notif_type="RFQ_BID",
+        ref_id=tender_id,
+        db=client,
+    )
     return bid_item
 
 

@@ -81,19 +81,29 @@ def get_wallet_detail(
     company_id: str,
     *,
     limit: int = 50,
+    page: int | None = None,
+    page_size: int = 10,
     db: BaseDatabaseClient | None = None,
 ) -> dict[str, Any]:
-    """Return wallet balance, tier info, version, and recent ledger transactions."""
+    """Return wallet balance, tier info, Net-30 credit summary, version, and ledger transactions."""
+    from backend.common.pagination import paginate_list
+
     client = db or get_db()
     wallet = get_or_init_wallet(company_id, db=client)
     txns = client.query(
         "Wallet_Transactions",
         f"COMP#{company_id}",
         sk_prefix="WTXN#",
-        limit=limit,
+        limit=limit if page is None else 500,
         ascending=False,
     )
-    return {
+    comp = client.get_item("B2B_Companies", f"COMP#{company_id}", "PROFILE") or {}
+    credit_limit = int(comp.get("credit_limit", 0))
+    locked_credit = int(comp.get("locked_credit", 0))
+    used_credit = int(comp.get("used_credit", 0))
+    available_credit = max(0, credit_limit - locked_credit - used_credit)
+
+    result: dict[str, Any] = {
         "companyId": wallet["company_id"],
         "balance": int(wallet["balance"]),
         "rewardPoints": int(wallet["reward_points"]),
@@ -101,8 +111,19 @@ def get_wallet_detail(
         "tierDiscountPct": float(wallet.get("tier_discount_pct", 0.0)),
         "version": int(wallet["version"]),
         "updatedAt": int(wallet.get("updated_at", 0)),
+        "creditSummary": {
+            "creditLimit": credit_limit,
+            "lockedCredit": locked_credit,
+            "usedCredit": used_credit,
+            "availableCredit": available_credit,
+        },
         "transactions": txns,
     }
+    if page is not None:
+        paged = paginate_list(txns, page=page, page_size=page_size)
+        result["transactions"] = paged["items"]
+        result["pagination"] = paged["pagination"]
+    return result
 
 
 def debit_wallet(
@@ -310,6 +331,8 @@ def credit_loyalty_points(
 @router.get("/wallet/balance")
 def api_get_wallet_balance(
     company_id: str | None = Query(default=None),
+    page: int | None = Query(default=None, ge=1),
+    pageSize: int = Query(default=10, ge=1, le=100),
     user: CurrentUser = Depends(
         require_roles(
             Role.REQUESTER,
@@ -326,7 +349,7 @@ def api_get_wallet_balance(
         target_company = company_id.strip()
     else:
         target_company = user.company_id
-    return get_wallet_detail(target_company)
+    return get_wallet_detail(target_company, page=page, page_size=pageSize)
 
 
 @router.post("/wallet/pay")
@@ -359,4 +382,315 @@ def api_wallet_pay(
         "amount": res.amount,
         "newBalance": res.new_balance,
         "status": res.status,
+    }
+
+
+# ----------------------------------------------------------------------
+# Phase B2 (Cycle B1.2): Wallet Top-up (VietQR) & Net-30 Credit Repayment
+# ----------------------------------------------------------------------
+
+
+class WalletTopupInitPayload(BaseModel):
+    amount: int = Field(ge=10_000)
+
+
+class WalletTopupConfirmPayload(BaseModel):
+    topupId: str = Field(min_length=3)
+    gatewayRef: str | None = None
+
+
+class CreditRepayInitPayload(BaseModel):
+    amount: int = Field(gt=0)
+
+
+class CreditRepayPayload(BaseModel):
+    paymentMethod: str = Field(default="WALLET")
+    amount: int | None = Field(default=None, gt=0)
+    repayId: str | None = None
+    gatewayRef: str | None = None
+
+
+@router.post("/wallet/topup/init", status_code=201)
+def api_wallet_topup_init(
+    payload: WalletTopupInitPayload,
+    user: CurrentUser = Depends(
+        require_roles(Role.REQUESTER, Role.APPROVER, Role.ACCOUNTANT, Role.COMP_ADMIN)
+    ),
+) -> dict[str, Any]:
+    from backend.common.vietqr import generate_vietqr_payload
+
+    client = get_db()
+    now = int(time.time())
+    short_code = uuid.uuid4().hex[:6].upper()
+    topup_id = f"TOPUP-{short_code}"
+    clean_comp = user.company_id.replace("-", "")
+    memo = f"TOPUP-{clean_comp}-{short_code}"
+
+    vietqr = generate_vietqr_payload(
+        topup_id,
+        payload.amount,
+        expires_in_seconds=900,
+        memo_override=memo,
+        purpose="WALLET_TOPUP",
+    )
+    client.put_item(
+        "Wallet_Topups",
+        {
+            "pk": f"COMP#{user.company_id}",
+            "sk": f"TOPUP#{topup_id}",
+            "topup_id": topup_id,
+            "company_id": user.company_id,
+            "user_id": user.user_id,
+            "purpose": "WALLET_TOPUP",
+            "amount": int(payload.amount),
+            "memo": memo,
+            "status": "PENDING",
+            "vietqr_url": vietqr["vietqrUrl"],
+            "created_at": now,
+            "expires_at": vietqr["expiresAt"],
+        },
+    )
+    return {
+        "topupId": topup_id,
+        "companyId": user.company_id,
+        "amount": int(payload.amount),
+        "status": "PENDING",
+        "vietqr": vietqr,
+    }
+
+
+@router.post("/wallet/topup/confirm")
+def api_wallet_topup_confirm(
+    payload: WalletTopupConfirmPayload,
+    user: CurrentUser = Depends(
+        require_roles(
+            Role.REQUESTER,
+            Role.APPROVER,
+            Role.ACCOUNTANT,
+            Role.COMP_ADMIN,
+            Role.PLATFORM_ADMIN,
+        )
+    ),
+) -> dict[str, Any]:
+    client = get_db()
+    topup = client.get_item("Wallet_Topups", f"COMP#{user.company_id}", f"TOPUP#{payload.topupId}")
+    if topup is None:
+        raise ValidationError(
+            f"Không tìm thấy phiên nạp tiền '{payload.topupId}' hoặc đã hết hạn.",
+            details={"topupId": payload.topupId},
+        )
+
+    if topup.get("status") == "CONFIRMED":
+        wallet = get_or_init_wallet(user.company_id, db=client)
+        return {
+            "topupId": payload.topupId,
+            "companyId": user.company_id,
+            "amount": int(topup["amount"]),
+            "newBalance": int(wallet["balance"]),
+            "status": "CONFIRMED",
+            "txnId": topup.get("wallet_txn_id"),
+            "idempotentReplay": True,
+        }
+
+    amount = int(topup["amount"])
+    now = int(time.time())
+    wallet = get_or_init_wallet(user.company_id, db=client)
+    new_balance = int(wallet["balance"]) + amount
+    client.update_item_with_version(
+        "Customer_Wallets",
+        f"COMP#{user.company_id}",
+        "WALLET",
+        {"balance": new_balance, "updated_at": now},
+        expected_version=int(wallet["version"]),
+    )
+
+    txn_id = f"WTXN-{uuid.uuid4().hex[:10].upper()}"
+    ts_ms = int(time.time() * 1000)
+    client.put_item(
+        "Wallet_Transactions",
+        {
+            "pk": f"COMP#{user.company_id}",
+            "sk": f"WTXN#{ts_ms}#{txn_id}",
+            "txn_id": txn_id,
+            "company_id": user.company_id,
+            "order_id": payload.topupId,
+            "txn_type": "TOPUP",
+            "amount": amount,
+            "balance_after": new_balance,
+            "note": f"Nạp tiền Ví B2B qua VietQR ({topup.get('memo', payload.topupId)})",
+            "gateway_ref": payload.gatewayRef or f"VCB-{uuid.uuid4().hex[:8].upper()}",
+            "created_at": now,
+        },
+    )
+
+    topup["status"] = "CONFIRMED"
+    topup["wallet_txn_id"] = txn_id
+    topup["confirmed_at"] = now
+    topup.pop("expires_at", None)
+    client.put_item("Wallet_Topups", topup)
+
+    return {
+        "topupId": payload.topupId,
+        "companyId": user.company_id,
+        "amount": amount,
+        "newBalance": new_balance,
+        "status": "CONFIRMED",
+        "txnId": txn_id,
+    }
+
+
+@router.post("/wallet/repay-credit/init", status_code=201)
+def api_repay_credit_init(
+    payload: CreditRepayInitPayload,
+    user: CurrentUser = Depends(
+        require_roles(Role.REQUESTER, Role.APPROVER, Role.ACCOUNTANT, Role.COMP_ADMIN)
+    ),
+) -> dict[str, Any]:
+    from backend.common.vietqr import generate_vietqr_payload
+
+    client = get_db()
+    comp = client.get_item("B2B_Companies", f"COMP#{user.company_id}", "PROFILE")
+    if not comp:
+        raise ValidationError("Không tìm thấy hồ sơ doanh nghiệp.")
+    used_credit = int(comp.get("used_credit", 0))
+    if used_credit <= 0:
+        raise ValidationError("Doanh nghiệp hiện không có công nợ Net-30 cần thanh toán.")
+    if payload.amount > used_credit:
+        raise ValidationError(
+            f"Số tiền trả ({payload.amount:,}đ) vượt quá công nợ đang dùng ({used_credit:,}đ).",
+            details={"usedCredit": used_credit, "requestedAmount": payload.amount},
+        )
+
+    now = int(time.time())
+    short_code = uuid.uuid4().hex[:6].upper()
+    repay_id = f"REPAY-{short_code}"
+    clean_comp = user.company_id.replace("-", "")
+    memo = f"REPAY-{clean_comp}-{short_code}"
+
+    vietqr = generate_vietqr_payload(
+        repay_id,
+        payload.amount,
+        expires_in_seconds=900,
+        memo_override=memo,
+        purpose="CREDIT_REPAY",
+    )
+    client.put_item(
+        "Wallet_Topups",
+        {
+            "pk": f"COMP#{user.company_id}",
+            "sk": f"REPAY#{repay_id}",
+            "repay_id": repay_id,
+            "company_id": user.company_id,
+            "user_id": user.user_id,
+            "purpose": "CREDIT_REPAY",
+            "amount": int(payload.amount),
+            "memo": memo,
+            "status": "PENDING",
+            "vietqr_url": vietqr["vietqrUrl"],
+            "created_at": now,
+            "expires_at": vietqr["expiresAt"],
+        },
+    )
+    return {
+        "repayId": repay_id,
+        "companyId": user.company_id,
+        "amount": int(payload.amount),
+        "usedCredit": used_credit,
+        "status": "PENDING",
+        "vietqr": vietqr,
+    }
+
+
+@router.post("/wallet/repay-credit")
+def api_repay_credit(
+    payload: CreditRepayPayload,
+    user: CurrentUser = Depends(
+        require_roles(Role.REQUESTER, Role.APPROVER, Role.ACCOUNTANT, Role.COMP_ADMIN)
+    ),
+) -> dict[str, Any]:
+    client = get_db()
+    method = payload.paymentMethod.strip().upper()
+    if method not in ("WALLET", "VIETQR"):
+        raise ValidationError("paymentMethod phải là 'WALLET' hoặc 'VIETQR'.")
+
+    comp = client.get_item("B2B_Companies", f"COMP#{user.company_id}", "PROFILE")
+    if not comp:
+        raise ValidationError("Không tìm thấy hồ sơ doanh nghiệp.")
+    used_credit = int(comp.get("used_credit", 0))
+    now = int(time.time())
+
+    if method == "VIETQR":
+        if not payload.repayId:
+            raise ValidationError("repayId là bắt buộc khi thanh toán công nợ qua VietQR.")
+        repay_rec = client.get_item("Wallet_Topups", f"COMP#{user.company_id}", f"REPAY#{payload.repayId}")
+        if not repay_rec:
+            raise ValidationError(f"Không tìm thấy phiên trả công nợ '{payload.repayId}' hoặc đã hết hạn.")
+        if repay_rec.get("status") == "CONFIRMED":
+            wallet = get_or_init_wallet(user.company_id, db=client)
+            credit_limit = int(comp.get("credit_limit", 0))
+            locked_credit = int(comp.get("locked_credit", 0))
+            return {
+                "companyId": user.company_id,
+                "paymentMethod": "VIETQR",
+                "repayId": payload.repayId,
+                "repaidAmount": int(repay_rec["amount"]),
+                "creditLimit": credit_limit,
+                "usedCredit": used_credit,
+                "lockedCredit": locked_credit,
+                "availableCredit": max(0, credit_limit - locked_credit - used_credit),
+                "walletBalance": int(wallet["balance"]),
+                "status": "SUCCEEDED",
+                "idempotentReplay": True,
+            }
+        repay_amount = int(repay_rec["amount"])
+        if repay_amount > used_credit:
+            raise ValidationError(
+                f"Số tiền trả ({repay_amount:,}đ) vượt quá công nợ hiện tại ({used_credit:,}đ)."
+            )
+        repay_rec["status"] = "CONFIRMED"
+        repay_rec["confirmed_at"] = now
+        repay_rec["gateway_ref"] = payload.gatewayRef or f"VCB-{uuid.uuid4().hex[:8].upper()}"
+        repay_rec.pop("expires_at", None)
+        client.put_item("Wallet_Topups", repay_rec)
+    else:
+        if payload.amount is None:
+            raise ValidationError("amount là bắt buộc khi thanh toán công nợ bằng Ví.")
+        repay_amount = int(payload.amount)
+        if used_credit <= 0 or repay_amount > used_credit:
+            raise ValidationError(
+                f"Số tiền trả ({repay_amount:,}đ) vượt quá công nợ hiện tại ({used_credit:,}đ)."
+            )
+        debit_wallet(
+            WalletDebitRequest(
+                company_id=user.company_id,
+                order_id=f"REPAY-{uuid.uuid4().hex[:8].upper()}",
+                amount=repay_amount,
+                idempotency_key=f"REPAY-{user.company_id}-{now}-{uuid.uuid4().hex[:6]}",
+                note="Thanh toán công nợ Net-30 bằng Ví B2B",
+            ),
+            db=client,
+        )
+
+    new_used_credit = max(0, used_credit - repay_amount)
+    updated_comp = client.update_item_with_version(
+        "B2B_Companies",
+        f"COMP#{user.company_id}",
+        "PROFILE",
+        {"used_credit": new_used_credit, "updated_at": now},
+        expected_version=int(comp.get("version", 1)),
+    )
+    wallet = get_or_init_wallet(user.company_id, db=client)
+    credit_limit = int(updated_comp.get("credit_limit", 0))
+    locked_credit = int(updated_comp.get("locked_credit", 0))
+    return {
+        "companyId": user.company_id,
+        "paymentMethod": method,
+        "repayId": payload.repayId,
+        "repaidAmount": repay_amount,
+        "creditLimit": credit_limit,
+        "usedCredit": new_used_credit,
+        "lockedCredit": locked_credit,
+        "availableCredit": max(0, credit_limit - locked_credit - new_used_credit),
+        "walletBalance": int(wallet["balance"]),
+        "status": "SUCCEEDED",
     }

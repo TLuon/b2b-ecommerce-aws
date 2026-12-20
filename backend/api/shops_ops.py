@@ -112,6 +112,19 @@ def update_shipment_status(shop_id: str, ship_id: str, req: ShipmentStatusUpdate
         {"pk": ship["pk"], "sk": ship["sk"]},
         {"status": target_status},
     )
+    from backend.api.profile_notifications import push_buyer_notification
+
+    buyer_comp_id = ship.get("company_id") or (
+        db.get_item("B2B_Orders", {"pk": f"ORDER#{ship['order_id']}", "sk": "META"}) or {}
+    ).get("company_id")
+    if buyer_comp_id:
+        push_buyer_notification(
+            str(buyer_comp_id),
+            title=f"Đơn hàng {ship['order_id']} đang được giao",
+            message=f"Shop {shop_id} đã chuyển lô hàng {ship_id} sang trạng thái {target_status}.",
+            notif_type="SHIPMENT_UPDATE",
+            ref_id=str(ship["order_id"]),
+        )
     return {"shipment": updated}
 
 
@@ -200,6 +213,20 @@ def deliver_shipment(shop_id: str, ship_id: str, req: DeliverShipmentRequest = D
             "created_at": now,
         },
     )
+
+    from backend.api.profile_notifications import push_buyer_notification
+
+    buyer_comp_id = ship.get("company_id") or (
+        db.get_item("B2B_Orders", {"pk": f"ORDER#{ship['order_id']}", "sk": "META"}) or {}
+    ).get("company_id")
+    if buyer_comp_id:
+        push_buyer_notification(
+            str(buyer_comp_id),
+            title=f"Đơn hàng {ship['order_id']} đã giao & xuất Hóa đơn VAT",
+            message=f"Shop {shop_id} đã giao lô {ship_id} và phát hành hóa đơn {invoice_number}.",
+            notif_type="ORDER_DELIVERED",
+            ref_id=str(ship["order_id"]),
+        )
 
     return {
         "shipment": updated_ship,

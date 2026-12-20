@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Bot, CheckCircle2, ShoppingCart, Sparkles } from 'lucide-react';
 import { CopilotResponse, ecosystemApi } from '../../services/ecosystemApi';
+import { useAuthStore } from '../../stores/authStore';
 import { useCartStore } from '../../stores/cartStore';
 import { formatVnd } from '../layout/StatusBadge';
 
@@ -10,6 +11,7 @@ export const CopilotWidget: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CopilotResponse | null>(null);
   const addItems = useCartStore((s) => s.addItems);
+  const requireAuthOrRun = useAuthStore((s) => s.requireAuthOrRun);
 
   const handleRun = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,16 +30,18 @@ export const CopilotWidget: React.FC = () => {
 
   const handleOneClickAdd = () => {
     if (!result) return;
-    addItems(
-      result.recommendedItems.map((i) => ({
-        shopId: i.shopId,
-        skuCode: i.skuCode,
-        name: i.name,
-        qty: i.qty,
-        unitPrice: i.unitPrice,
-      })),
-      'AI Procurement Copilot',
-    );
+    requireAuthOrRun(() => {
+      addItems(
+        result.recommendedItems.map((i) => ({
+          shopId: i.shopId,
+          skuCode: i.skuCode,
+          name: i.name,
+          qty: i.qty,
+          unitPrice: i.unitPrice,
+        })),
+        'AI Procurement Copilot',
+      );
+    });
   };
 
   return (

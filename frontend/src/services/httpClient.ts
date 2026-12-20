@@ -1,6 +1,7 @@
 /**
- * Lightweight fetch wrapper that automatically injects X-Demo-User from active auth state
- * and normalizes Backend AppError JSON ({ errorCode, message, details }).
+ * Lightweight fetch wrapper that automatically injects Authorization Bearer JWT
+ * (when logged in) or falls back to X-Demo-User in demo mode, and normalizes
+ * Backend AppError JSON ({ errorCode, message, details }).
  */
 
 export class ApiError extends Error {
@@ -22,7 +23,40 @@ export class ApiError extends Error {
   }
 }
 
+const TOKEN_STORAGE_KEY = 'officehub_access_token';
 let activeDemoUserId = 'u-sv-req';
+let memoryToken: string | null = null;
+
+export function setAuthToken(token: string | null): void {
+  memoryToken = token;
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
+}
+
+export function getAuthToken(): string | null {
+  if (memoryToken) return memoryToken;
+  try {
+    const stored = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (stored) {
+      memoryToken = stored;
+      return stored;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
+
+export function clearAuthToken(): void {
+  setAuthToken(null);
+}
 
 export function setActiveDemoUserHeader(userId: string): void {
   activeDemoUserId = userId || 'u-sv-req';
@@ -37,10 +71,14 @@ export async function apiRequest<T>(
   options: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(options.headers);
-  if (!headers.has('Content-Type') && options.body) {
+  if (!headers.has('Content-Type') && options.body && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
-  if (!headers.has('X-Demo-User')) {
+
+  const token = getAuthToken();
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  } else if (!headers.has('X-Demo-User')) {
     headers.set('X-Demo-User', activeDemoUserId);
   }
 
@@ -61,10 +99,19 @@ export async function apiRequest<T>(
 
   if (!res.ok) {
     const errObj = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+    const detail = errObj.detail;
+    const msg =
+      typeof errObj.message === 'string'
+        ? errObj.message
+        : typeof detail === 'string'
+          ? detail
+          : detail && typeof detail === 'object' && 'message' in detail
+            ? String((detail as Record<string, unknown>).message)
+            : `Request failed (${res.status})`;
     throw new ApiError(
       res.status,
       String(errObj.errorCode || 'HTTP_ERROR'),
-      String(errObj.message || errObj.detail || `Request failed (${res.status})`),
+      msg,
       (errObj.details as Record<string, unknown>) || {},
     );
   }
