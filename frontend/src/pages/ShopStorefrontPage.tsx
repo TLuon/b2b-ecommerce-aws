@@ -6,7 +6,6 @@ import { ProductCard, ProductCardItem } from '../components/ui/ProductCard';
 import { PaginationBar } from '../components/ui/PaginationBar';
 import { EmptyState } from '../components/ui/EmptyState';
 import { SkeletonLoader } from '../components/ui/SkeletonLoader';
-import { Footer } from '../components/ui/Footer';
 import { requireAuthOrRun } from '../utils/authGuard';
 
 export const ShopStorefrontPage: React.FC = () => {
@@ -119,7 +118,15 @@ export const ShopStorefrontPage: React.FC = () => {
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => requireAuthOrRun(() => navigate('/chat'))}
+                onClick={() =>
+                  requireAuthOrRun(() =>
+                    window.dispatchEvent(
+                      new CustomEvent('officehub:open-chat', {
+                        detail: { shopId: shop.shop_id || shopId },
+                      }),
+                    ),
+                  )
+                }
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#EE4D2D] px-4 py-2 text-xs font-bold text-[#EE4D2D] hover:bg-orange-50"
               >
                 <MessageSquare className="h-4 w-4" /> Chat với Shop
@@ -167,7 +174,6 @@ export const ShopStorefrontPage: React.FC = () => {
           </>
         )}
       </div>
-      <Footer />
     </div>
   );
 };

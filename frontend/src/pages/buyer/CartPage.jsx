@@ -41,14 +41,14 @@ export default function CartPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Giỏ Hàng Đa Cửa Hàng (Multi-Shop Cart)</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">Giỏ Hàng Đa Cửa Hàng</h1>
           <p className="text-sm text-slate-500">
-            Tự động gom nhóm theo từng Shop, tính chiết khấu bậc thang &amp; VAT 10% qua API <code>POST /carts/price</code>.
+            Tự động tách đơn theo từng gian hàng, áp dụng giá sỉ theo bậc số lượng &amp; thuế VAT 10%.
           </p>
         </div>
         <button
           onClick={loadScenario1Cart}
-          className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100"
+          className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-bold text-[#EE4D2D] hover:bg-orange-100"
         >
           + Chọn nhanh giỏ Demo 3 Shop (60 A4 + 2 Mực + 3 Ghế)
         </button>
@@ -69,7 +69,7 @@ export default function CartPage() {
           <p className="mt-2 text-sm text-slate-500">Giỏ hàng đang trống.</p>
           <button
             onClick={() => setPage('catalog')}
-            className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            className="mt-4 rounded-xl bg-[#EE4D2D] px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
           >
             Xem danh mục 3 Shop
           </button>
@@ -85,12 +85,12 @@ export default function CartPage() {
               >
                 <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-3">
                   <div className="flex items-center gap-2 font-bold text-slate-800">
-                    <Store className="h-4 w-4 text-blue-600" />
+                    <Store className="h-4 w-4 text-[#EE4D2D]" />
                     {grp.shopName}
                     <span className="font-mono text-xs font-normal text-slate-500">({grp.shopId})</span>
                   </div>
                   <div className="text-xs font-semibold text-slate-600">
-                    Tổng shop (gồm VAT): <span className="text-blue-700">{formatVND(grp.total)}</span>
+                    Tổng shop (gồm VAT): <span className="text-[#EE4D2D]">{formatVND(grp.total)}</span>
                   </div>
                 </div>
 
@@ -101,7 +101,7 @@ export default function CartPage() {
                         <div className="font-semibold text-slate-900">{item.productName}</div>
                         <div className="mt-0.5 text-xs text-slate-500">
                           SKU: {item.skuCode} · Đơn giá:{' '}
-                          <strong className="text-blue-700">{formatVND(item.unitPrice)}</strong>{' '}
+                          <strong className="text-[#EE4D2D]">{formatVND(item.unitPrice)}</strong>{' '}
                           <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
                             {item.priceSource}
                           </span>
@@ -169,7 +169,7 @@ export default function CartPage() {
                   <span>Thuế GTGT (VAT 10%):</span>
                   <strong className="text-slate-900">{formatVND(cartPricing.vatAmount)}</strong>
                 </div>
-                <div className="flex justify-between border-t border-slate-200 pt-3 text-lg font-extrabold text-blue-700">
+                <div className="flex justify-between border-t border-slate-200 pt-3 text-lg font-extrabold text-[#EE4D2D]">
                   <span>Tổng thanh toán:</span>
                   <span>{formatVND(cartPricing.grandTotal)}</span>
                 </div>
@@ -186,7 +186,7 @@ export default function CartPage() {
             <button
               onClick={() => setPage('checkout')}
               disabled={!cartPricing}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white hover:bg-blue-700 disabled:bg-slate-300"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#EE4D2D] px-4 py-3 text-sm font-bold text-white shadow hover:bg-orange-600 disabled:bg-slate-300"
             >
               Tiến hành Thanh toán / Gửi PR
               <ArrowRight className="h-4 w-4" />

@@ -8,10 +8,35 @@ export interface CartItem {
   unitPrice: number;
 }
 
+const CART_STORAGE_KEY = 'officehub_cart_items';
+
+function loadStoredCart(): CartItem[] {
+  try {
+    const raw =
+      typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(CART_STORAGE_KEY) : null;
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredCart(items: CartItem[]): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 interface CartState {
   items: CartItem[];
   lastAddedBanner: string | null;
   addItems: (newItems: CartItem[], sourceLabel?: string) => void;
+  setItems: (items: CartItem[]) => void;
   updateQty: (shopId: string, skuCode: string, qty: number) => void;
   removeItem: (shopId: string, skuCode: string) => void;
   clearCart: () => void;
@@ -19,7 +44,7 @@ interface CartState {
 }
 
 export const useCartStore = create<CartState>((set) => ({
-  items: [],
+  items: loadStoredCart(),
   lastAddedBanner: null,
 
   addItems: (newItems, sourceLabel) =>
@@ -39,6 +64,7 @@ export const useCartStore = create<CartState>((set) => ({
           merged.push({ ...incoming });
         }
       }
+      saveStoredCart(merged);
       return {
         items: merged,
         lastAddedBanner: sourceLabel
@@ -47,21 +73,33 @@ export const useCartStore = create<CartState>((set) => ({
       };
     }),
 
+  setItems: (items) => {
+    saveStoredCart(items);
+    set({ items });
+  },
+
   updateQty: (shopId, skuCode, qty) =>
-    set((state) => ({
-      items:
+    set((state) => {
+      const next =
         qty <= 0
           ? state.items.filter((i) => !(i.shopId === shopId && i.skuCode === skuCode))
           : state.items.map((i) =>
               i.shopId === shopId && i.skuCode === skuCode ? { ...i, qty } : i,
-            ),
-    })),
+            );
+      saveStoredCart(next);
+      return { items: next };
+    }),
 
   removeItem: (shopId, skuCode) =>
-    set((state) => ({
-      items: state.items.filter((i) => !(i.shopId === shopId && i.skuCode === skuCode)),
-    })),
+    set((state) => {
+      const next = state.items.filter((i) => !(i.shopId === shopId && i.skuCode === skuCode));
+      saveStoredCart(next);
+      return { items: next };
+    }),
 
-  clearCart: () => set({ items: [], lastAddedBanner: null }),
+  clearCart: () => {
+    saveStoredCart([]);
+    set({ items: [], lastAddedBanner: null });
+  },
   clearBanner: () => set({ lastAddedBanner: null }),
 }));

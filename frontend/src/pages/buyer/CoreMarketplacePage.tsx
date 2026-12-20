@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import { useCartStore } from '../../stores/cartStore';
 import { useAppStore } from '../../stores/useAppStore';
@@ -19,16 +20,30 @@ type CorePageKey =
   | 'pr-inbox'
   | 'seller';
 
+const PAGE_TO_ROUTE: Partial<Record<CorePageKey, string>> = {
+  catalog: '/catalog',
+  storefront: '/storefront',
+  cart: '/cart',
+  checkout: '/checkout',
+  'pr-inbox': '/purchase-requests',
+  seller: '/seller/orders',
+};
+
 export const CoreMarketplacePage: React.FC<{ initialPage: CorePageKey }> = ({
   initialPage,
 }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
   const { activeUser } = useAuthStore();
   const activeUserId = activeUser?.user_id;
   const { items: sharedCartItems } = useCartStore();
-  const { page, setPage, loadUsers, switchUser, users, cartItems, refreshCartPricing } =
+  const { page, setPage, loadUsers, switchUser, users, refreshCartPricing } =
     useAppStore();
 
+  const syncedRef = useRef(false);
+
   useEffect(() => {
+    syncedRef.current = false;
     setPage(initialPage);
   }, [initialPage, setPage]);
 
@@ -46,21 +61,38 @@ export const CoreMarketplacePage: React.FC<{ initialPage: CorePageKey }> = ({
   }, [activeUserId, users.length, initialPage, switchUser, setPage]);
 
   useEffect(() => {
-    if (sharedCartItems.length === 0) return;
-    const merged = [...cartItems];
-    let changed = false;
-    for (const sItem of sharedCartItems) {
-      const idx = merged.findIndex((m) => m.skuCode === sItem.skuCode);
-      if (idx === -1) {
-        merged.push({ skuCode: sItem.skuCode, qty: sItem.qty });
-        changed = true;
+    const mapped = sharedCartItems.map((s) => ({ skuCode: s.skuCode, qty: s.qty }));
+    const current = useAppStore.getState().cartItems;
+    const same =
+      mapped.length === current.length &&
+      mapped.every((m, idx) => m.skuCode === current[idx]?.skuCode && m.qty === current[idx]?.qty);
+    if (!same) {
+      useAppStore.setState({ cartItems: mapped });
+      if (mapped.length > 0) {
+        refreshCartPricing();
+      } else {
+        useAppStore.setState({ cartPricing: null, cartError: null });
       }
     }
-    if (changed) {
-      useAppStore.setState({ cartItems: merged });
-      refreshCartPricing();
+  }, [sharedCartItems, refreshCartPricing]);
+
+  useEffect(() => {
+    if (page === initialPage) {
+      syncedRef.current = true;
+      return;
     }
-  }, [sharedCartItems, cartItems, refreshCartPricing]);
+    if (!syncedRef.current) {
+      return;
+    }
+    const targetRoute = PAGE_TO_ROUTE[page as CorePageKey];
+    if (
+      targetRoute &&
+      location.pathname !== targetRoute &&
+      (page === 'cart' || page === 'checkout' || page === 'catalog' || page === 'pr-inbox')
+    ) {
+      navigate(targetRoute);
+    }
+  }, [page, initialPage, location.pathname, navigate]);
 
   switch (page) {
     case 'storefront':

@@ -50,6 +50,18 @@ export const ChatDrawer: React.FC = () => {
   }, [activeUser?.user_id]);
 
   useEffect(() => {
+    const onOpenChat = (event: Event) => {
+      const detail = (event as CustomEvent<{ shopId?: string }>).detail;
+      if (detail?.shopId) {
+        setNewShopId(detail.shopId);
+      }
+      setOpen(true);
+    };
+    window.addEventListener('officehub:open-chat', onOpenChat);
+    return () => window.removeEventListener('officehub:open-chat', onOpenChat);
+  }, []);
+
+  useEffect(() => {
     if (open && selectedSlug) {
       loadMessages(selectedSlug);
     }

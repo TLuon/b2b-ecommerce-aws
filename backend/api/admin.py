@@ -33,7 +33,7 @@ class UpdateCompanyCreditRequest(BaseModel):
 
 
 class UpdateShopAdminRequest(BaseModel):
-    status: Literal["ACTIVE", "SUSPENDED", "PENDING_REVIEW", "REJECTED"] | None = None
+    status: Literal["ACTIVE", "SUSPENDED", "PENDING_REVIEW", "PENDING_APPROVAL", "REJECTED"] | None = None
     commission_rate: float | None = Field(default=None, alias="commissionRate", ge=0.0, le=0.30)
 
     model_config = {"populate_by_name": True}
@@ -51,6 +51,31 @@ class SetFaultInjectionRequest(BaseModel):
 def _require_admin_service(user: CurrentUser) -> None:
     if user.role != Role.PLATFORM_ADMIN:
         raise ForbiddenError("Only PLATFORM_ADMIN can perform platform administration actions")
+
+
+def _push_shop_notification(
+    client: Any,
+    shop_id: str,
+    notif_type: str,
+    title: str,
+    message: str,
+) -> None:
+    now = int(time.time())
+    notif_id = f"SN-{now}-{shop_id}"
+    client.put_item(
+        "Shop_Notifications",
+        {
+            "pk": f"SHOP#{shop_id}",
+            "sk": f"NOTIF#{now}#{notif_id}",
+            "notification_id": notif_id,
+            "shop_id": shop_id,
+            "type": notif_type,
+            "title": title,
+            "message": message,
+            "is_read": False,
+            "created_at": now,
+        },
+    )
 
 
 def list_companies(user: CurrentUser, *, db: BaseDatabaseClient | None = None) -> list[dict[str, Any]]:
@@ -291,6 +316,14 @@ def api_admin_review_shop(
     }
     client.put_item("Shops", updated)
     invalidate_products_cache()
+    _push_shop_notification(
+        client,
+        shop_id,
+        "SHOP_REVIEW",
+        "Hồ sơ Gian hàng đã được duyệt" if new_status == "ACTIVE" else "Hồ sơ Gian hàng bị từ chối",
+        f"Gian hàng {shop_id} đã chuyển sang trạng thái {new_status}."
+        + (f" Lý do: {payload.reason}" if payload.decision == "REJECT" and payload.reason else ""),
+    )
     return {
         "shop": updated,
         "message": f"Đã {'duyệt' if new_status == 'ACTIVE' else 'từ chối'} gian hàng {shop_id}.",
@@ -339,7 +372,9 @@ def api_admin_review_product(
     """Approve (APPROVED) or reject (REJECTED) a seller product submission."""
     _require_admin_service(admin)
     client = get_db()
-    prod = client.get_item("Products_Catalog", f"PROD#{sku_code}", f"SKU#{sku_code}")
+    prod = client.get_item("Products_Catalog", f"PROD#{sku_code}", f"SKU#{sku_code}") or client.get_item(
+        "Products_Catalog", f"PROD#{sku_code}", "META"
+    )
     if prod is None:
         raise NotFoundError(f"Product '{sku_code}' not found", details={"skuCode": sku_code})
     new_status = "APPROVED" if payload.decision == "APPROVE" else "REJECTED"
@@ -352,6 +387,16 @@ def api_admin_review_product(
     }
     client.put_item("Products_Catalog", updated)
     invalidate_products_cache()
+    shop_id = str(prod.get("shop_id") or "")
+    if shop_id:
+        _push_shop_notification(
+            client,
+            shop_id,
+            "PRODUCT_REVIEW",
+            f"Sản phẩm {sku_code} đã được duyệt" if new_status == "APPROVED" else f"Sản phẩm {sku_code} bị từ chối",
+            f"Admin đã {'duyệt hiển thị' if new_status == 'APPROVED' else 'từ chối'} sản phẩm {sku_code}."
+            + (f" Lý do: {payload.reason}" if payload.decision == "REJECT" and payload.reason else ""),
+        )
     return {
         "product": updated,
         "message": f"Đã {'duyệt hiển thị' if new_status == 'APPROVED' else 'từ chối'} sản phẩm {sku_code}.",

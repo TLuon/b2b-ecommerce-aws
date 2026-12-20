@@ -31,10 +31,11 @@ export function setAuthToken(token: string | null): void {
   memoryToken = token;
   try {
     if (token) {
-      localStorage.setItem(TOKEN_STORAGE_KEY, token);
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
     } else {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     }
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
   } catch {
     // Ignore storage errors in restricted contexts
   }
@@ -43,7 +44,7 @@ export function setAuthToken(token: string | null): void {
 export function getAuthToken(): string | null {
   if (memoryToken) return memoryToken;
   try {
-    const stored = localStorage.getItem(TOKEN_STORAGE_KEY);
+    const stored = sessionStorage.getItem(TOKEN_STORAGE_KEY);
     if (stored) {
       memoryToken = stored;
       return stored;

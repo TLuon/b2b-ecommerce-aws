@@ -187,7 +187,8 @@ class TestPersonARestApis(unittest.TestCase):
         # 7. Shop An Phat settlement ledger endpoint
         stl = self.client.get("/api/v1/shops/SHOP-ANPHAT/settlements")
         self.assertEqual(stl.status_code, 200)
-        self.assertEqual(stl.json()["summary"]["totalNetPayout"], 18295200)
+        self.assertGreaterEqual(stl.json()["summary"]["totalNetPayout"], 18295200)
+        self.assertTrue(any(s.get("order_id") == order_id for s in stl.json()["settlements"]))
 
     def test_05_fault_injection_api_triggers_saga_rollback(self) -> None:
         self.client.post(

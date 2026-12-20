@@ -98,3 +98,63 @@ def create_presigned_upload(req: PresignedUploadRequest):
         "publicUrl": f"/static/uploads/{key}",
         "expiresIn": 900,
     }
+
+
+def lambda_handler(event: dict, _context: object = None) -> dict:
+    """AWS Lambda handler for UploadsFunction (S3 presigned upload URL generator)."""
+    import json
+    import os
+
+    body_raw = event.get("body") or "{}"
+    body = json.loads(body_raw) if isinstance(body_raw, str) else dict(body_raw)
+    filename = str(body.get("filename") or "image.webp")
+    content_type = str(body.get("contentType") or "image/webp")
+    category = str(body.get("category") or "misc").strip().lower()
+    if category not in ALLOWED_CATEGORIES:
+        category = "misc"
+
+    ext = Path(filename).suffix.lower() or ".webp"
+    if ext not in ALLOWED_EXTENSIONS:
+        ext = ".webp"
+    key = f"uploads/{category}/{uuid.uuid4().hex[:12]}{ext}"
+    bucket = os.environ.get("MEDIA_BUCKET", "")
+
+    if bucket:
+        try:
+            import boto3
+
+            s3 = boto3.client("s3")
+            upload_url = s3.generate_presigned_url(
+                ClientMethod="put_object",
+                Params={"Bucket": bucket, "Key": key, "ContentType": content_type},
+                ExpiresIn=900,
+            )
+            return {
+                "statusCode": 200,
+                "headers": {"Content-Type": "application/json"},
+                "body": json.dumps(
+                    {
+                        "uploadUrl": upload_url,
+                        "method": "PUT",
+                        "key": key,
+                        "publicUrl": f"https://{bucket}.s3.amazonaws.com/{key}",
+                        "expiresIn": 900,
+                    }
+                ),
+            }
+        except Exception as exc:
+            return {
+                "statusCode": 500,
+                "headers": {"Content-Type": "application/json"},
+                "body": json.dumps({"error": str(exc)}),
+            }
+
+    return {
+        "statusCode": 200,
+        "headers": {"Content-Type": "application/json"},
+        "body": json.dumps(
+            create_presigned_upload(
+                PresignedUploadRequest(filename=filename, contentType=content_type, category=category)  # type: ignore[arg-type]
+            )
+        ),
+    }

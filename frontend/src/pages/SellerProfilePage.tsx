@@ -5,8 +5,9 @@ import { useAuthStore } from '../stores/authStore';
 import { ImageUploader } from '../components/ui/ImageUploader';
 
 export const SellerProfilePage: React.FC = () => {
+  const authUser = useAuthStore((s) => s.authUser);
   const activeUser = useAuthStore((s) => s.activeUser);
-  const shopId = activeUser?.shop_id || 'SHOP-ANPHAT';
+  const shopId = authUser?.shopId || activeUser?.shop_id || '';
 
   const [form, setForm] = useState({
     name: '',
@@ -17,8 +18,10 @@ export const SellerProfilePage: React.FC = () => {
   });
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!shopId) return;
     apiRequest<{ shop: any }>(`/api/v1/shops/${encodeURIComponent(shopId)}/profile`)
       .then((res) => {
         const s = res.shop;
@@ -35,14 +38,21 @@ export const SellerProfilePage: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!shopId) {
+      setError('Tài khoản hiện tại chưa được gắn với gian hàng Shop.');
+      return;
+    }
     setSaving(true);
     setMsg(null);
+    setError(null);
     try {
       await apiRequest(`/api/v1/shops/${encodeURIComponent(shopId)}/profile`, {
         method: 'PUT',
         body: JSON.stringify(form),
       });
       setMsg('Đã lưu thông tin thương hiệu Gian hàng thành công.');
+    } catch (err: any) {
+      setError(err?.message || 'Lưu hồ sơ gian hàng thất bại.');
     } finally {
       setSaving(false);
     }
@@ -55,6 +65,11 @@ export const SellerProfilePage: React.FC = () => {
           <Store className="h-5 w-5 text-[#EE4D2D]" /> Hồ sơ Thương hiệu Gian hàng ({shopId})
         </h1>
 
+        {error && (
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+            {error}
+          </div>
+        )}
         {msg && (
           <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
             {msg}

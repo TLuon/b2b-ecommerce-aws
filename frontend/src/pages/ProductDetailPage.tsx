@@ -3,9 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ShoppingCart, ShieldCheck, Store, CheckCircle2, Layers } from 'lucide-react';
 import { apiRequest } from '../services/httpClient';
 import { useAuthStore } from '../stores/authStore';
+import { useCartStore } from '../stores/cartStore';
 import { SkeletonLoader } from '../components/ui/SkeletonLoader';
 import { EmptyState } from '../components/ui/EmptyState';
-import { Footer } from '../components/ui/Footer';
 import { requireAuthOrRun } from '../utils/authGuard';
 
 export const ProductDetailPage: React.FC = () => {
@@ -89,18 +89,25 @@ export const ProductDetailPage: React.FC = () => {
 
   const handleOrder = () => {
     requireAuthOrRun(() => {
-      navigate('/marketplace', {
-        state: {
-          preselectSku: product.skuCode,
-          preselectQty: qty,
-        },
-      });
+      useCartStore.getState().addItems(
+        [
+          {
+            shopId: product.shopId || product.shop_id,
+            skuCode: product.skuCode || product.sku_code,
+            name: product.name,
+            qty,
+            unitPrice: liveUnitPrice,
+          },
+        ],
+        product.shopName || product.shopId || 'Gian hàng B2B',
+      );
+      navigate('/cart');
     });
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="mx-auto max-w-6xl px-4 py-6">
+    <div>
+      <div className="mx-auto max-w-6xl py-2">
         <Link to="/catalog" className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900">
           <ArrowLeft className="h-4 w-4" /> Danh mục B2B
         </Link>
@@ -203,6 +210,7 @@ export const ProductDetailPage: React.FC = () => {
                   <input
                     type="number"
                     min={minQty}
+                    max={Math.max(minQty, Number(product.availableQty || minQty))}
                     step={step}
                     value={qty}
                     onChange={(e) => setQty(Math.max(minQty, Number(e.target.value) || minQty))}
@@ -239,7 +247,6 @@ export const ProductDetailPage: React.FC = () => {
           </div>
         </div>
       </div>
-      <Footer />
     </div>
   );
 };

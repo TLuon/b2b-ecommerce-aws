@@ -200,3 +200,79 @@ def test_cycle_b12_full_e2e_auth_finance_invoices_and_dashboards(v2_e2e_client) 
     assert adm_dash["totalGmv"] > 0
     assert sel_dash["shopId"] == "SHOP-ANPHAT"
     assert sel_dash["deliveredOrdersCount"] >= 1
+
+
+def test_a_b_sync_fresh_seed_reset_shop_review_and_lambda_handler(v2_e2e_client):
+    """Regression test for A+B sync fixes: fresh seed, demo reset, pending shops/tickets, and uploads lambda."""
+    import json
+    from backend.api.uploads import lambda_handler as uploads_lambda_handler
+    from backend.database.seed import seed_if_empty
+
+    client, db = v2_e2e_client
+
+    # 1. Clear DB completely and verify seed_if_empty populates BOTH Person B and Person A tables
+    db.clear_all()
+    assert db.count_items("Platform_Vouchers") == 0
+    assert db.count_items("B2B_Users") == 0
+    seed_if_empty()
+    assert db.count_items("Platform_Vouchers") > 0
+    assert db.count_items("B2B_Users") >= 10
+    assert db.count_items("Inventory_Stock") > 0
+    assert db.count_items("Company_Addresses") >= 4
+
+    # 2. Demo reset preserves BOTH Person B and Person A tables
+    reset_resp = client.post("/api/v1/admin/demo/reset")
+    assert reset_resp.status_code == 200
+    assert db.count_items("Platform_Vouchers") > 0
+    assert db.count_items("Customer_Wallets") > 0
+    assert db.count_items("B2B_Users") >= 10
+    assert db.count_items("Inventory_Stock") > 0
+
+    # 3. Admin login + register shop via /auth/register-shop -> pendingShopsCount & Shop_Notifications
+    admin_tok = client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@officehub.vn", "password": "123456"},
+    ).json()["accessToken"]
+    reg_shop = client.post(
+        "/api/v1/auth/register-shop",
+        json={
+            "shopName": "Công ty VPP Đồng Bộ",
+            "ownerName": "Chủ Shop Mới",
+            "email": "newshop-sync@officehub.vn",
+            "password": "password123",
+            "taxCode": "0399887766",
+            "category": "Văn phòng phẩm",
+        },
+    )
+    assert reg_shop.status_code == 201
+    new_shop_id = reg_shop.json()["shop"]["shop_id"]
+
+    summary = client.get(
+        "/api/v1/admin/dashboard/summary",
+        headers={"Authorization": f"Bearer {admin_tok}"},
+    ).json()
+    assert summary["pendingShopsCount"] >= 1
+    assert summary["openDisputesCount"] >= 1
+
+    review = client.patch(
+        f"/api/v1/admin/shops/{new_shop_id}/review",
+        json={"decision": "APPROVE"},
+        headers={"Authorization": f"Bearer {admin_tok}"},
+    )
+    assert review.status_code == 200
+    notifs = client.get(f"/api/v1/shops/{new_shop_id}/notifications").json()
+    assert notifs["unreadCount"] >= 1
+
+    # 4. Uploads Lambda handler returns valid presigned metadata locally
+    lam_res = uploads_lambda_handler(
+        {"body": json.dumps({"filename": "cover.png", "category": "products"})}
+    )
+    assert lam_res["statusCode"] == 200
+    lam_body = json.loads(lam_res["body"])
+    assert "uploadUrl" in lam_body and "publicUrl" in lam_body
+
+    # 5. Storefront shop detail endpoint returns 200 OK with shop + paginated products
+    shop_res = client.get("/api/v1/shops/SHOP-ANPHAT?page=1&pageSize=8&sortBy=default")
+    assert shop_res.status_code == 200
+    assert shop_res.json()["shop"]["shopId"] == "SHOP-ANPHAT"
+    assert len(shop_res.json()["products"]) >= 1

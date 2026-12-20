@@ -25,8 +25,15 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
       const form = new FormData();
       form.append('file', file);
       form.append('category', category);
+      const token =
+        typeof window !== 'undefined' ? window.sessionStorage.getItem('officehub_access_token') : null;
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
       const res = await fetch('/api/v1/uploads/image', {
         method: 'POST',
+        headers,
         body: form,
       });
       if (!res.ok) {

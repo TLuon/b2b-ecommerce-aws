@@ -5,15 +5,22 @@ import { useAuthStore } from '../stores/authStore';
 import { SkeletonLoader } from '../components/ui/SkeletonLoader';
 
 export const SellerInventoryPage: React.FC = () => {
+  const authUser = useAuthStore((s) => s.authUser);
   const activeUser = useAuthStore((s) => s.activeUser);
-  const shopId = activeUser?.shop_id || 'SHOP-ANPHAT';
+  const shopId = authUser?.shopId || activeUser?.shop_id || '';
 
   const [rows, setRows] = useState<any[]>([]);
   const [draftQty, setDraftQty] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const loadInventory = async () => {
+    if (!shopId) {
+      setRows([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await apiRequest<{ inventory: any[] }>(`/api/v1/shops/${encodeURIComponent(shopId)}/inventory`);
@@ -34,18 +41,27 @@ export const SellerInventoryPage: React.FC = () => {
   }, [shopId]);
 
   const handleSaveRow = async (r: any) => {
+    if (!shopId) {
+      setError('Tài khoản hiện tại chưa được gắn với gian hàng Shop.');
+      return;
+    }
     const key = `${r.skuCode}#${r.warehouseId}`;
     const nextQty = Number(draftQty[key] ?? r.availableQty);
     setMsg(null);
-    await apiRequest(`/api/v1/shops/${encodeURIComponent(shopId)}/inventory/${encodeURIComponent(r.skuCode)}`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        warehouseId: r.warehouseId,
-        availableQty: nextQty,
-      }),
-    });
-    setMsg(`Đã cập nhật tồn kho ${r.skuCode} (${r.warehouseId}) thành ${nextQty}.`);
-    loadInventory();
+    setError(null);
+    try {
+      await apiRequest(`/api/v1/shops/${encodeURIComponent(shopId)}/inventory/${encodeURIComponent(r.skuCode)}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          warehouseId: r.warehouseId,
+          availableQty: nextQty,
+        }),
+      });
+      setMsg(`Đã cập nhật tồn kho ${r.skuCode} (${r.warehouseId}) thành ${nextQty}.`);
+      loadInventory();
+    } catch (err: any) {
+      setError(err?.message || 'Cập nhật tồn kho thất bại.');
+    }
   };
 
   return (
@@ -57,6 +73,11 @@ export const SellerInventoryPage: React.FC = () => {
         <p className="text-xs text-slate-500">Theo dõi available_qty, locked_qty (đang giữ cho Saga) và Optimistic Locking version</p>
       </div>
 
+      {error && (
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+          {error}
+        </div>
+      )}
       {msg && (
         <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
           {msg}

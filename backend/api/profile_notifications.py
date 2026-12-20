@@ -315,7 +315,7 @@ def api_admin_dashboard_summary(
     open_disputes = [
         t
         for t in tickets
-        if str(t.get("sk", "")).startswith("TICKET#")
+        if (str(t.get("pk", "")).startswith("TICKET#") or str(t.get("sk", "")).startswith("TICKET#"))
         and str(t.get("status", "")) not in ("RESOLVED_REFUNDED", "REJECTED", "CLOSED")
     ]
 
@@ -325,7 +325,9 @@ def api_admin_dashboard_summary(
         "totalOrders": len(orders),
         "confirmedOrders": confirmed_orders,
         "pendingKybCount": sum(1 for c in companies if c.get("kyb_status") == "PENDING_KYB"),
-        "pendingShopsCount": sum(1 for s in shops if s.get("status") == "PENDING_APPROVAL"),
+        "pendingShopsCount": sum(
+            1 for s in shops if s.get("status") in ("PENDING_APPROVAL", "PENDING_REVIEW")
+        ),
         "pendingProductsCount": sum(1 for p in products if p.get("approval_status") == "PENDING_REVIEW"),
         "openDisputesCount": len(open_disputes),
         "pendingPayoutCount": len(pending_payouts),

@@ -161,7 +161,12 @@ def get_shop_detail(
 
     products_resp = list_products(
         shopId=shop_id,
+        categoryId=None,
+        search=None,
         companyId=companyId,
+        qty=None,
+        minPrice=None,
+        maxPrice=None,
         page=page,
         pageSize=pageSize,
         sortBy=sortBy,

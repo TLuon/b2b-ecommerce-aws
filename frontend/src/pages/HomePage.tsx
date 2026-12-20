@@ -6,7 +6,6 @@ import { useAuthStore } from '../stores/authStore';
 import { ProductCard, ProductCardItem } from '../components/ui/ProductCard';
 import { ShopCard, ShopCardItem } from '../components/ui/ShopCard';
 import { SkeletonLoader } from '../components/ui/SkeletonLoader';
-import { Footer } from '../components/ui/Footer';
 import { requireAuthOrRun } from '../utils/authGuard';
 
 const BANNERS = [
@@ -224,8 +223,6 @@ export const HomePage: React.FC = () => {
           )}
         </section>
       </main>
-
-      <Footer />
     </div>
   );
 };

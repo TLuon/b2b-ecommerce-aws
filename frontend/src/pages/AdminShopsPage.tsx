@@ -7,6 +7,7 @@ export const AdminShopsPage: React.FC = () => {
   const [shops, setShops] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const loadShops = async () => {
     setLoading(true);
@@ -26,22 +27,32 @@ export const AdminShopsPage: React.FC = () => {
 
   const handleReview = async (shopId: string, decision: 'APPROVE' | 'REJECT') => {
     setMsg(null);
-    const res = await apiRequest<{ message: string }>(`/api/v1/admin/shops/${encodeURIComponent(shopId)}/review`, {
-      method: 'PATCH',
-      body: JSON.stringify({ decision }),
-    });
-    setMsg(res.message);
-    loadShops();
+    setError(null);
+    try {
+      const res = await apiRequest<{ message: string }>(`/api/v1/admin/shops/${encodeURIComponent(shopId)}/review`, {
+        method: 'PATCH',
+        body: JSON.stringify({ decision }),
+      });
+      setMsg(res.message);
+      loadShops();
+    } catch (err: any) {
+      setError(err?.message || 'Không thể xử lý phê duyệt gian hàng.');
+    }
   };
 
   const handleToggleStatus = async (shopId: string, nextStatus: 'ACTIVE' | 'SUSPENDED') => {
     setMsg(null);
-    const res = await apiRequest<{ message: string }>(`/api/v1/admin/shops/${encodeURIComponent(shopId)}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    setMsg(res.message);
-    loadShops();
+    setError(null);
+    try {
+      const res = await apiRequest<{ message: string }>(`/api/v1/admin/shops/${encodeURIComponent(shopId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      setMsg(res.message);
+      loadShops();
+    } catch (err: any) {
+      setError(err?.message || 'Không thể cập nhật trạng thái gian hàng.');
+    }
   };
 
   return (
@@ -50,12 +61,19 @@ export const AdminShopsPage: React.FC = () => {
         <h1 className="flex items-center gap-2 text-2xl font-extrabold text-slate-900">
           <ShieldCheck className="h-6 w-6 text-blue-600" /> Platform Admin — Duyệt & Quản lý Gian Hàng
         </h1>
-        <p className="text-xs text-slate-500">Yêu cầu đăng nhập vai trò PLATFORM_ADMIN (u-platform) để phê duyệt</p>
+        <p className="text-xs text-slate-500">
+          Phê duyệt hồ sơ mở gian hàng mới và quản lý trạng thái hoạt động của các nhà cung cấp trên sàn
+        </p>
       </div>
 
       {msg && (
         <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
           {msg}
+        </div>
+      )}
+      {error && (
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+          {error}
         </div>
       )}
 
@@ -84,7 +102,7 @@ export const AdminShopsPage: React.FC = () => {
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                         s.status === 'ACTIVE'
                           ? 'bg-emerald-100 text-emerald-800'
-                          : s.status === 'PENDING_REVIEW'
+                          : s.status === 'PENDING_REVIEW' || s.status === 'PENDING_APPROVAL'
                           ? 'bg-amber-100 text-amber-800'
                           : 'bg-rose-100 text-rose-800'
                       }`}
@@ -94,7 +112,7 @@ export const AdminShopsPage: React.FC = () => {
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="inline-flex items-center gap-2">
-                      {s.status === 'PENDING_REVIEW' && (
+                      {(s.status === 'PENDING_REVIEW' || s.status === 'PENDING_APPROVAL') && (
                         <>
                           <button
                             type="button"

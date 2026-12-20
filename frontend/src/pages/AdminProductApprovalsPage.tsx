@@ -8,6 +8,7 @@ export const AdminProductApprovalsPage: React.FC = () => {
   const [filter, setFilter] = useState<string>('ALL');
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const loadProducts = async () => {
     setLoading(true);
@@ -28,13 +29,22 @@ export const AdminProductApprovalsPage: React.FC = () => {
 
   const handleReview = async (skuCode: string, decision: 'APPROVE' | 'REJECT') => {
     setMsg(null);
-    const reason = decision === 'REJECT' ? window.prompt('Nhập lý do từ chối (tùy chọn):') || 'Không đạt tiêu chuẩn' : undefined;
-    const res = await apiRequest<{ message: string }>(`/api/v1/admin/products/${encodeURIComponent(skuCode)}/review`, {
-      method: 'PATCH',
-      body: JSON.stringify({ decision, reason }),
-    });
-    setMsg(res.message);
-    loadProducts();
+    setError(null);
+    try {
+      const reason =
+        decision === 'REJECT' ? window.prompt('Nhập lý do từ chối (tùy chọn):') || 'Không đạt tiêu chuẩn' : undefined;
+      const res = await apiRequest<{ message: string }>(
+        `/api/v1/admin/products/${encodeURIComponent(skuCode)}/review`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ decision, reason }),
+        },
+      );
+      setMsg(res.message);
+      loadProducts();
+    } catch (err: any) {
+      setError(err?.message || 'Không thể xử lý phê duyệt sản phẩm.');
+    }
   };
 
   return (
@@ -63,6 +73,11 @@ export const AdminProductApprovalsPage: React.FC = () => {
         </div>
       </div>
 
+      {error && (
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+          {error}
+        </div>
+      )}
       {msg && (
         <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
           {msg}

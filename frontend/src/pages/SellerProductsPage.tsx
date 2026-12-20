@@ -7,14 +7,16 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { SkeletonLoader } from '../components/ui/SkeletonLoader';
 
 export const SellerProductsPage: React.FC = () => {
+  const authUser = useAuthStore((s) => s.authUser);
   const activeUser = useAuthStore((s) => s.activeUser);
-  const shopId = activeUser?.shop_id || 'SHOP-ANPHAT';
+  const shopId = authUser?.shopId || activeUser?.shop_id || '';
 
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingSku, setEditingSku] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     skuCode: '',
@@ -30,6 +32,11 @@ export const SellerProductsPage: React.FC = () => {
   });
 
   const loadProducts = async () => {
+    if (!shopId) {
+      setProducts([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await apiRequest<{ products: any[] }>(`/api/v1/shops/${encodeURIComponent(shopId)}/products`);
@@ -81,37 +88,46 @@ export const SellerProductsPage: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setMsg(null);
-    if (editingSku) {
-      await apiRequest(`/api/v1/shops/${encodeURIComponent(shopId)}/products/${encodeURIComponent(editingSku)}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          name: form.name,
-          unit: form.unit,
-          categoryId: form.categoryId,
-          basePrice: Number(form.basePrice),
-          moq: Number(form.moq),
-          orderIncrement: Number(form.orderIncrement),
-          imageUrl: form.imageUrl || undefined,
-          description: form.description,
-        }),
-      });
-      setMsg(`Đã cập nhật ${editingSku} (trạng thái chuyển về PENDING_REVIEW chờ Admin duyệt).`);
-    } else {
-      await apiRequest(`/api/v1/shops/${encodeURIComponent(shopId)}/products`, {
-        method: 'POST',
-        body: JSON.stringify({
-          ...form,
-          basePrice: Number(form.basePrice),
-          moq: Number(form.moq),
-          orderIncrement: Number(form.orderIncrement),
-          initialQty: Number(form.initialQty),
-        }),
-      });
-      setMsg(`Đã tạo SKU mới ${form.skuCode} ở trạng thái PENDING_REVIEW.`);
+    if (!shopId) {
+      setError('Tài khoản hiện tại chưa được gắn với gian hàng Shop.');
+      return;
     }
-    setShowForm(false);
-    loadProducts();
+    setMsg(null);
+    setError(null);
+    try {
+      if (editingSku) {
+        await apiRequest(`/api/v1/shops/${encodeURIComponent(shopId)}/products/${encodeURIComponent(editingSku)}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            name: form.name,
+            unit: form.unit,
+            categoryId: form.categoryId,
+            basePrice: Number(form.basePrice),
+            moq: Number(form.moq),
+            orderIncrement: Number(form.orderIncrement),
+            imageUrl: form.imageUrl || undefined,
+            description: form.description,
+          }),
+        });
+        setMsg(`Đã cập nhật ${editingSku} (trạng thái chuyển về PENDING_REVIEW chờ Admin duyệt).`);
+      } else {
+        await apiRequest(`/api/v1/shops/${encodeURIComponent(shopId)}/products`, {
+          method: 'POST',
+          body: JSON.stringify({
+            ...form,
+            basePrice: Number(form.basePrice),
+            moq: Number(form.moq),
+            orderIncrement: Number(form.orderIncrement),
+            initialQty: Number(form.initialQty),
+          }),
+        });
+        setMsg(`Đã tạo SKU mới ${form.skuCode} ở trạng thái PENDING_REVIEW.`);
+      }
+      setShowForm(false);
+      loadProducts();
+    } catch (err: any) {
+      setError(err?.message || 'Lưu sản phẩm thất bại.');
+    }
   };
 
   const renderStatus = (status: string) => {
@@ -154,6 +170,11 @@ export const SellerProductsPage: React.FC = () => {
         </button>
       </div>
 
+      {error && (
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+          {error}
+        </div>
+      )}
       {msg && (
         <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
           {msg}

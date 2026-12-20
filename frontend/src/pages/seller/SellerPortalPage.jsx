@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import {
   BellRing,
   CheckCircle2,
+  Download,
   FileText,
   PackageCheck,
   Receipt,
@@ -9,6 +10,8 @@ import {
 } from 'lucide-react'
 import { api, formatVND } from '../../services/api'
 import { useAppStore } from '../../stores/useAppStore'
+import { useAuthStore } from '../../stores/authStore'
+import { exportToCsv } from '../../utils/csvExport'
 
 const SHOP_LIST = [
   { id: 'SHOP-ANPHAT', label: 'An Phát (VPP)' },
@@ -17,6 +20,8 @@ const SHOP_LIST = [
 ]
 
 export default function SellerPortalPage() {
+  const authUser = useAuthStore((s) => s.authUser)
+  const lockedShopId = authUser?.role === 'SHOP_OWNER' && authUser?.shopId ? authUser.shopId : null
   const {
     selectedShopId,
     notifications,
@@ -26,14 +31,18 @@ export default function SellerPortalPage() {
     dismissToast,
   } = useAppStore()
 
-  const [shopId, setShopId] = useState(selectedShopId || 'SHOP-ANPHAT')
+  const [shopId, setShopId] = useState(lockedShopId || selectedShopId || 'SHOP-ANPHAT')
   const [shipments, setShipments] = useState([])
   const [settlementData, setSettlementData] = useState({ settlements: [], summary: {} })
   const [bannerMsg, setBannerMsg] = useState('')
 
   useEffect(() => {
-    if (selectedShopId) setShopId(selectedShopId)
-  }, [selectedShopId])
+    if (lockedShopId) {
+      setShopId(lockedShopId)
+    } else if (selectedShopId) {
+      setShopId(selectedShopId)
+    }
+  }, [lockedShopId, selectedShopId])
 
   const loadShopData = async (sid) => {
     try {
@@ -101,27 +110,52 @@ export default function SellerPortalPage() {
       {/* Header + Shop Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            Cổng Cửa Hàng — Đơn Hàng, Chuông Báo &amp; Đối Soát
+          <h1 className="text-2xl font-extrabold text-slate-900">
+            Vận Đơn, Chuông Báo &amp; Đối Soát ({shopId})
           </h1>
           <p className="text-sm text-slate-500">
-            Tự động polling chuông báo đơn mới mỗi 3 giây từ <code>GET /shops/{'{shopId}'}/notifications</code>.
+            Theo dõi đơn hàng mới, bàn giao vận chuyển, xuất hóa đơn GTGT và đối soát doanh thu.
           </p>
         </div>
-        <div className="flex gap-1.5">
-          {SHOP_LIST.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => setShopId(s.id)}
-              className={`rounded-lg px-3 py-2 text-xs font-bold ${
-                shopId === s.id
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              exportToCsv(
+                `van-don-${shopId}.csv`,
+                ['Mã Vận Đơn', 'Mã Đơn Hàng', 'Công Ty', 'Trạng Thái', 'Tổng Tiền', 'Số Hóa Đơn VAT'],
+                shipments.map((sh) => [
+                  sh.shipment_id,
+                  sh.order_id,
+                  sh.company_id,
+                  sh.status,
+                  sh.total_amount,
+                  sh.invoice_number || '',
+                ]),
+              )
+            }
+            disabled={shipments.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" /> Xuất CSV Vận Đơn
+          </button>
+          {!lockedShopId && (
+            <div className="flex gap-1.5">
+              {SHOP_LIST.map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => setShopId(s.id)}
+                  className={`rounded-xl px-3 py-2 text-xs font-bold ${
+                    shopId === s.id
+                      ? 'bg-[#EE4D2D] text-white shadow-sm'
+                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -177,7 +211,7 @@ export default function SellerPortalPage() {
                         </div>
                         <div className="text-xs text-slate-600">
                           Tiền hàng: {formatVND(sh.subtotal)} · VAT: {formatVND(sh.vat_amount)} · Tổng:{' '}
-                          <strong className="text-blue-700">{formatVND(sh.total_amount)}</strong>
+                          <strong className="text-[#EE4D2D]">{formatVND(sh.total_amount)}</strong>
                         </div>
                       </div>
                       <span
@@ -204,7 +238,7 @@ export default function SellerPortalPage() {
                       {sh.status === 'PACKING' && (
                         <button
                           onClick={() => handleShipTransit(sh.shipment_id)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#EE4D2D] px-3 py-1.5 text-xs font-bold text-white hover:bg-orange-600"
                         >
                           <Truck className="h-4 w-4" />
                           Bàn giao vận chuyển (IN_TRANSIT)
@@ -252,12 +286,15 @@ export default function SellerPortalPage() {
                           <div>{stl.order_id}</div>
                           <div className="text-[11px] text-emerald-700">{stl.invoice_number}</div>
                         </td>
-                        <td className="px-3 py-2">{formatVND(stl.gross_total)}</td>
+                        <td className="px-3 py-2">
+                          {formatVND(stl.gross_amount ?? stl.gross_total ?? 0)}
+                        </td>
                         <td className="px-3 py-2 text-red-600">
-                          −{formatVND(stl.commission_fee)} ({Math.round(stl.commission_rate * 100)}%)
+                          −{formatVND(stl.commission_amount ?? stl.commission_fee ?? 0)} (
+                          {Math.round(Number(stl.commission_rate || 0) * 100)}%)
                         </td>
                         <td className="px-3 py-2 font-bold text-emerald-700">
-                          {formatVND(stl.net_payout)}
+                          {formatVND(stl.net_payout ?? 0)}
                         </td>
                       </tr>
                     ))}
@@ -292,7 +329,7 @@ export default function SellerPortalPage() {
                   {!n.is_read && (
                     <button
                       onClick={() => handleMarkRead(n.notification_id)}
-                      className="mt-2 font-semibold text-blue-700 underline"
+                      className="mt-2 font-semibold text-[#EE4D2D] underline"
                     >
                       Đánh dấu đã đọc
                     </button>

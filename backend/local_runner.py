@@ -63,8 +63,8 @@ class FaultInjectionRequest(BaseModel):
 async def lifespan(_app: FastAPI):
     """Initialize local DB/cache and ensure seed data exists on startup."""
     seed_if_empty()
-    if sum(get_person_a_db().stats().values()) == 0:
-        seed_person_a_all(reset=True)
+    if get_db().count_items("B2B_Users") == 0:
+        seed_person_a_all(reset=False)
     yield
 
 
@@ -188,7 +188,7 @@ def create_app() -> FastAPI:
         EVENTBRIDGE_OUTBOX.clear()
         RECOVERY_DLQ.clear()
         seed_all(reset=True)
-        stats = seed_person_a_all(reset=True)
+        stats = get_person_a_db().stats()
         return {
             "message": "Database reset to initial seed state.",
             "total_records": sum(stats.values()),

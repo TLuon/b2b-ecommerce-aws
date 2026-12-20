@@ -262,7 +262,7 @@ export const WalletPage: React.FC = () => {
               <div className="mt-2 flex items-baseline gap-2">
                 <span className="text-2xl font-extrabold text-slate-900">{data.membershipTier}</span>
                 <span className="text-xs font-semibold text-orange-600">
-                  (-{(data.tierDiscountPct * 100).toFixed(0)}% ưu đãi)
+                  (Giảm {Number(data.tierDiscountPct || 0).toFixed(1).replace(/\.0$/, '')}% ưu đãi)
                 </span>
               </div>
               <p className="mt-1 text-xs text-slate-500 tabular-nums">

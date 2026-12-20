@@ -56,9 +56,9 @@ export default function PRInboxPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Hộp Thư Phê Duyệt Nội Bộ (PR Inbox)</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">Hộp Thư Phê Duyệt Nội Bộ (PR)</h1>
           <p className="text-sm text-slate-500">
-            Dành cho <code>APPROVER</code> xem xét các đơn hàng vượt hạn mức <code>auto_approve_limit</code> và kích hoạt Saga.
+            Dành cho cấp phê duyệt xem xét các đơn hàng vượt hạn mức mua sắm và xác nhận tạo đơn.
           </p>
         </div>
         <span
@@ -121,7 +121,7 @@ export default function PRInboxPage() {
                 </div>
 
                 <div className="text-right">
-                  <div className="text-lg font-extrabold text-blue-700">
+                  <div className="text-lg font-extrabold text-[#EE4D2D]">
                     {formatVND(pr.grand_total)}
                   </div>
                   <div className="text-xs text-slate-500">
@@ -135,9 +135,9 @@ export default function PRInboxPage() {
                   {pr.order_id && (
                     <button
                       onClick={() => openCheckoutWithOrder(pr.order_id)}
-                      className="font-semibold text-blue-600 underline"
+                      className="font-semibold text-[#EE4D2D] underline"
                     >
-                      Xem đơn hàng &amp; Saga Trace: {pr.order_id}
+                      Xem chi tiết đơn hàng: {pr.order_id}
                     </button>
                   )}
                 </div>
@@ -153,10 +153,10 @@ export default function PRInboxPage() {
                     </button>
                     <button
                       onClick={() => handleApprove(pr.pr_id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
                     >
                       <CheckCircle2 className="h-4 w-4" />
-                      Phê duyệt &amp; Chạy Saga
+                      Phê duyệt &amp; Tạo Đơn Hàng
                     </button>
                   </div>
                 )}

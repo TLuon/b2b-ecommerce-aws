@@ -820,7 +820,11 @@ def seed_if_empty(
     """Seed only when Platform_Vouchers is empty (used on FastAPI startup)."""
     client = db or get_db()
     if client.count_items("Platform_Vouchers") == 0:
-        return seed_all(reset=False, db=client, cache=cache)
+        return seed_all(reset=False, db=db, cache=cache)
+    if db is None and client.count_items("B2B_Users") == 0:
+        from backend.database.seed_person_a import seed_all as seed_person_a_all
+
+        seed_person_a_all(reset=False)
     # Still make sure Redis/in-memory Flash Sale quotas are warmed up on restart
     cache_client = cache or get_cache()
     for fs in client.scan("Flash_Sale_Campaigns"):

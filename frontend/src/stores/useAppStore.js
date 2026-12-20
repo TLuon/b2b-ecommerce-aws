@@ -1,5 +1,21 @@
 import { create } from 'zustand'
 import { api } from '../services/api'
+import { useCartStore } from './cartStore'
+
+function syncToSharedCart(items) {
+  const existing = useCartStore.getState().items
+  const mapped = items.map((it) => {
+    const prev = existing.find((e) => e.skuCode === it.skuCode)
+    return {
+      shopId: prev?.shopId || '',
+      skuCode: it.skuCode,
+      name: prev?.name || it.skuCode,
+      qty: it.qty,
+      unitPrice: prev?.unitPrice || 0,
+    }
+  })
+  useCartStore.getState().setItems(mapped)
+}
 
 export const useAppStore = create((set, get) => ({
   // Active navigation & selected entities
@@ -14,7 +30,7 @@ export const useAppStore = create((set, get) => ({
   loadingUsers: false,
 
   // Multi-shop cart items [{ skuCode, qty }] + live server pricing result
-  cartItems: [],
+  cartItems: useCartStore.getState().items.map((i) => ({ skuCode: i.skuCode, qty: i.qty })),
   cartPricing: null,
   cartError: null,
 
@@ -73,6 +89,7 @@ export const useAppStore = create((set, get) => ({
       current.push({ skuCode, qty })
     }
     set({ cartItems: current })
+    syncToSharedCart(current)
     await get().refreshCartPricing()
   },
 
@@ -81,12 +98,14 @@ export const useAppStore = create((set, get) => ({
       .map((i) => (i.skuCode === skuCode ? { ...i, qty } : i))
       .filter((i) => i.qty > 0)
     set({ cartItems: current })
+    syncToSharedCart(current)
     await get().refreshCartPricing()
   },
 
   removeFromCart: async (skuCode) => {
     const current = get().cartItems.filter((i) => i.skuCode !== skuCode)
     set({ cartItems: current })
+    syncToSharedCart(current)
     if (current.length === 0) {
       set({ cartPricing: null, cartError: null })
     } else {
@@ -94,7 +113,10 @@ export const useAppStore = create((set, get) => ({
     }
   },
 
-  clearCart: () => set({ cartItems: [], cartPricing: null, cartError: null }),
+  clearCart: () => {
+    useCartStore.getState().clearCart()
+    set({ cartItems: [], cartPricing: null, cartError: null })
+  },
 
   refreshCartPricing: async () => {
     const items = get().cartItems

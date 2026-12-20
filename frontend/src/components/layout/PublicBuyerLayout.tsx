@@ -93,7 +93,7 @@ export const PublicBuyerLayout: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const buyerNavLinks = [
-    { to: '/', label: 'Flash Sale & AI', icon: Flame },
+    { to: '/flash-sales', label: 'Flash Sale & AI', icon: Flame },
     { to: '/catalog', label: 'Danh Mục B2B', icon: ShoppingBag },
     { to: '/storefront', label: '3 Gian Hàng Shop', icon: Package },
     { to: '/orders', label: 'Đơn Hàng & Hóa Đơn', icon: ReceiptText },
@@ -220,7 +220,7 @@ export const PublicBuyerLayout: React.FC<{ children: React.ReactNode }> = ({ chi
           {/* Right Actions: AI Copilot, Buyer Bell, Wallet, Cart */}
           <div className="flex items-center gap-2.5">
             <Link
-              to="/"
+              to="/flash-sales"
               title="Trợ lý AI Mua sắm B2B"
               className="hidden md:inline-flex items-center gap-1 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-2 text-xs font-semibold text-orange-700 hover:bg-orange-100"
             >
