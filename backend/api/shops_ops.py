@@ -12,10 +12,11 @@ Endpoints:
 from __future__ import annotations
 
 import time
-from typing import Optional
+import uuid
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend.common.db import get_db
 
@@ -299,6 +300,46 @@ class ShopProductCreateRequest(BaseModel):
     vatRate: float = 0.10
     defaultWarehouse: str = "WH-HCM"
     initialQty: int = 0
+    imageUrl: Optional[str] = None
+    galleryUrls: List[str] = Field(default_factory=list)
+    description: str = ""
+    specs: Dict[str, Any] = Field(default_factory=dict)
+    tieredPrices: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class ShopProductUpdateRequest(BaseModel):
+    name: Optional[str] = None
+    unit: Optional[str] = None
+    categoryId: Optional[str] = None
+    basePrice: Optional[int] = None
+    moq: Optional[int] = None
+    orderIncrement: Optional[int] = None
+    vatRate: Optional[float] = None
+    imageUrl: Optional[str] = None
+    galleryUrls: Optional[List[str]] = None
+    description: Optional[str] = None
+    specs: Optional[Dict[str, Any]] = None
+    tieredPrices: Optional[List[Dict[str, Any]]] = None
+
+
+class ShopRegisterRequest(BaseModel):
+    shopId: Optional[str] = None
+    name: str
+    taxCode: str
+    category: str = "Văn phòng phẩm"
+    description: str = ""
+    logoUrl: Optional[str] = None
+    bannerUrl: Optional[str] = None
+    warehouses: List[str] = Field(default_factory=lambda: ["WH-HCM"])
+
+
+class ShopProfileUpdateRequest(BaseModel):
+    name: Optional[str] = None
+    category: Optional[str] = None
+    description: Optional[str] = None
+    logoUrl: Optional[str] = None
+    bannerUrl: Optional[str] = None
+    warehouses: Optional[List[str]] = None
 
 
 class InventoryUpdateRequest(BaseModel):
@@ -380,29 +421,180 @@ def create_shop(req: ShopCreateRequest):
     return {"shop": shop}
 
 
-@router.post("/shops/{shop_id}/products", status_code=201)
-def create_shop_product(shop_id: str, req: ShopProductCreateRequest):
+@router.post("/shops/register", status_code=201)
+def register_shop(req: ShopRegisterRequest):
+    """Public/Seller self-registration for a new B2B Shop (starts as PENDING_REVIEW)."""
     from backend.api.flash_sales import invalidate_products_cache
+    from backend.database.media_seed import enrich_shop_media
 
     db = get_db()
     now = int(time.time())
-    product = {
-        "pk": f"PROD#{req.skuCode}",
-        "sk": "META",
-        "product_id": f"P-{req.skuCode}",
-        "sku_code": req.skuCode,
-        "shop_id": shop_id,
-        "category_id": req.categoryId,
-        "name": req.name,
-        "unit": req.unit,
-        "moq": req.moq,
-        "order_increment": req.orderIncrement,
-        "base_price": req.basePrice,
-        "vat_rate": req.vatRate,
-        "default_warehouse": req.defaultWarehouse,
-        "tiered_prices": [],
-        "created_at": now,
+    sid = req.shopId or f"SHOP-{uuid.uuid4().hex[:6].upper()}"
+    shop = enrich_shop_media(
+        {
+            "pk": f"SHOP#{sid}",
+            "sk": "PROFILE",
+            "shop_id": sid,
+            "name": req.name,
+            "shop_name": req.name,
+            "tax_code": req.taxCode,
+            "commission_rate": 0.05,
+            "status": "PENDING_REVIEW",
+            "warehouses": req.warehouses or ["WH-HCM"],
+            "category": req.category,
+            "description": req.description,
+            "logo_url": req.logoUrl or "",
+            "banner_url": req.bannerUrl or "",
+            "created_at": now,
+        }
+    )
+    # Override enrich_shop_media default ACTIVE -> PENDING_REVIEW for new registrations
+    shop["status"] = "PENDING_REVIEW"
+    db.put_item("Shops", shop)
+    invalidate_products_cache()
+    return {
+        "shop": shop,
+        "message": f"Đã gửi hồ sơ đăng ký gian hàng {sid}. Vui lòng chờ Platform Admin duyệt.",
     }
+
+
+@router.get("/shops/{shop_id}/profile")
+def get_shop_profile(shop_id: str):
+    """Seller Center: view own shop profile (including PENDING_REVIEW / SUSPENDED)."""
+    from backend.database.media_seed import enrich_shop_media
+
+    db = get_db()
+    shop = db.get_item("Shops", {"pk": f"SHOP#{shop_id}", "sk": "PROFILE"})
+    if not shop:
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy cửa hàng {shop_id}.")
+    es = enrich_shop_media(shop)
+    return {
+        "shop": {
+            **es,
+            "shopId": es["shop_id"],
+            "name": es.get("name") or es.get("shop_name") or shop_id,
+            "logoUrl": es.get("logo_url"),
+            "bannerUrl": es.get("banner_url"),
+        }
+    }
+
+
+@router.put("/shops/{shop_id}/profile")
+def update_shop_profile(shop_id: str, req: ShopProfileUpdateRequest):
+    """Seller Center: update shop branding (logo, banner, description, warehouses)."""
+    from backend.api.flash_sales import invalidate_products_cache
+    from backend.database.media_seed import enrich_shop_media
+
+    db = get_db()
+    key = {"pk": f"SHOP#{shop_id}", "sk": "PROFILE"}
+    shop = db.get_item("Shops", key)
+    if not shop:
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy cửa hàng {shop_id}.")
+
+    updates: Dict[str, Any] = {"updated_at": int(time.time())}
+    if req.name is not None:
+        updates["name"] = req.name
+        updates["shop_name"] = req.name
+    if req.category is not None:
+        updates["category"] = req.category
+    if req.description is not None:
+        updates["description"] = req.description
+    if req.logoUrl is not None:
+        updates["logo_url"] = req.logoUrl
+    if req.bannerUrl is not None:
+        updates["banner_url"] = req.bannerUrl
+    if req.warehouses is not None:
+        updates["warehouses"] = req.warehouses
+
+    updated = enrich_shop_media(db.update_item("Shops", key, updates))
+    invalidate_products_cache()
+    return {
+        "shop": {
+            **updated,
+            "shopId": updated["shop_id"],
+            "name": updated.get("name") or updated.get("shop_name") or shop_id,
+            "logoUrl": updated.get("logo_url"),
+            "bannerUrl": updated.get("banner_url"),
+        }
+    }
+
+
+@router.get("/shops/{shop_id}/products")
+def list_shop_products(shop_id: str):
+    """Seller Center: list all products of shop (including PENDING_REVIEW / REJECTED)."""
+    from backend.database.media_seed import enrich_product_media
+
+    db = get_db()
+    prods = db.scan("Products_Catalog", filter_fn=lambda p: p.get("shop_id") == shop_id)
+    results = []
+    for raw in sorted(prods, key=lambda p: p.get("sku_code", "")):
+        p = enrich_product_media(raw)
+        wh = p.get("default_warehouse", "WH-HCM")
+        stock = db.get_item(
+            "Inventory_Stock",
+            {"pk": f"SKU#{shop_id}#{p['sku_code']}", "sk": f"WAREHOUSE#{wh}"},
+        )
+        results.append(
+            {
+                "productId": p.get("product_id") or p["sku_code"],
+                "skuCode": p["sku_code"],
+                "shopId": shop_id,
+                "categoryId": p.get("category_id"),
+                "name": p["name"],
+                "unit": p["unit"],
+                "moq": p["moq"],
+                "orderIncrement": p["order_increment"],
+                "basePrice": p["base_price"],
+                "vatRate": p.get("vat_rate", 0.10),
+                "tieredPrices": p.get("tiered_prices", []),
+                "defaultWarehouse": wh,
+                "availableQty": int(stock["available_qty"]) if stock else 0,
+                "lockedQty": int(stock["locked_qty"]) if stock else 0,
+                "version": int(stock.get("version", 1)) if stock else 1,
+                "imageUrl": p.get("image_url"),
+                "galleryUrls": p.get("gallery_urls", []),
+                "approvalStatus": p.get("approval_status", "APPROVED"),
+                "rejectionReason": p.get("rejection_reason"),
+                "description": p.get("description", ""),
+                "specs": p.get("specs", {}),
+            }
+        )
+    return {"shopId": shop_id, "products": results, "count": len(results)}
+
+
+@router.post("/shops/{shop_id}/products", status_code=201)
+def create_shop_product(shop_id: str, req: ShopProductCreateRequest):
+    from backend.api.flash_sales import invalidate_products_cache
+    from backend.database.media_seed import enrich_product_media
+
+    db = get_db()
+    now = int(time.time())
+    product = enrich_product_media(
+        {
+            "pk": f"PROD#{req.skuCode}",
+            "sk": f"SKU#{req.skuCode}",
+            "product_id": req.skuCode,
+            "sku_code": req.skuCode,
+            "shop_id": shop_id,
+            "category_id": req.categoryId,
+            "name": req.name,
+            "unit": req.unit,
+            "moq": req.moq,
+            "order_increment": req.orderIncrement,
+            "base_price": req.basePrice,
+            "vat_rate": req.vatRate,
+            "default_warehouse": req.defaultWarehouse,
+            "tiered_prices": req.tieredPrices,
+            "image_url": req.imageUrl or "",
+            "gallery_urls": req.galleryUrls,
+            "description": req.description,
+            "specs": req.specs,
+            "status": "ACTIVE",
+            "approval_status": "PENDING_REVIEW",
+            "created_at": now,
+        }
+    )
+    product["approval_status"] = "PENDING_REVIEW"
     db.put_item("Products_Catalog", product)
     db.put_item(
         "Inventory_Stock",
@@ -420,6 +612,69 @@ def create_shop_product(shop_id: str, req: ShopProductCreateRequest):
     )
     invalidate_products_cache()
     return {"product": product}
+
+
+@router.put("/shops/{shop_id}/products/{sku_code}")
+def update_shop_product(shop_id: str, sku_code: str, req: ShopProductUpdateRequest):
+    """Seller Center: edit a product SKU (resets approval_status to PENDING_REVIEW)."""
+    from backend.api.flash_sales import invalidate_products_cache
+
+    db = get_db()
+    key = {"pk": f"PROD#{sku_code}", "sk": f"SKU#{sku_code}"}
+    existing = db.get_item("Products_Catalog", key)
+    if not existing:
+        # Fallback for legacy sk="META" items if any
+        key = {"pk": f"PROD#{sku_code}", "sk": "META"}
+        existing = db.get_item("Products_Catalog", key)
+    if not existing or existing.get("shop_id") != shop_id:
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy sản phẩm {sku_code} của shop {shop_id}.")
+
+    updates: Dict[str, Any] = {"updated_at": int(time.time()), "approval_status": "PENDING_REVIEW"}
+    field_map = {
+        "name": req.name,
+        "unit": req.unit,
+        "category_id": req.categoryId,
+        "base_price": req.basePrice,
+        "moq": req.moq,
+        "order_increment": req.orderIncrement,
+        "vat_rate": req.vatRate,
+        "image_url": req.imageUrl,
+        "gallery_urls": req.galleryUrls,
+        "description": req.description,
+        "specs": req.specs,
+        "tiered_prices": req.tieredPrices,
+    }
+    for k, val in field_map.items():
+        if val is not None:
+            updates[k] = val
+
+    updated = db.update_item("Products_Catalog", key, updates)
+    invalidate_products_cache()
+    return {"product": updated}
+
+
+@router.get("/shops/{shop_id}/inventory")
+def list_shop_inventory(shop_id: str):
+    """Seller Center: list inventory stock rows for a shop."""
+    db = get_db()
+    prods = {p["sku_code"]: p for p in db.scan("Products_Catalog") if p.get("shop_id") == shop_id}
+    rows = db.scan("Inventory_Stock", filter_fn=lambda r: r.get("shop_id") == shop_id)
+    items = []
+    for r in sorted(rows, key=lambda x: (x.get("sku_code", ""), x.get("warehouse_id", ""))):
+        sku = r.get("sku_code", "")
+        prod = prods.get(sku, {})
+        items.append(
+            {
+                "skuCode": sku,
+                "productName": prod.get("name", sku),
+                "warehouseId": r.get("warehouse_id", "WH-HCM"),
+                "availableQty": int(r.get("available_qty", 0)),
+                "lockedQty": int(r.get("locked_qty", 0)),
+                "version": int(r.get("version", 1)),
+                "updatedAt": r.get("updated_at"),
+            }
+        )
+    return {"shopId": shop_id, "inventory": items, "count": len(items)}
 
 
 @router.put("/shops/{shop_id}/inventory/{sku_code}")

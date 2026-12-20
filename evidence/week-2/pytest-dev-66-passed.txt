@@ -1,0 +1,81 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0 -- E:\TMDT\b2b-ecommerce-aws\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: E:\TMDT\b2b-ecommerce-aws
+plugins: anyio-4.16.0
+collecting ... collected 66 items
+
+tests/unit/test_a_b_integration.py::test_c1_c2_c3_checkout_wallet_voucher_eventbridge_and_athena PASSED [  1%]
+tests/unit/test_a_b_integration.py::test_c4_chaos_and_shop_suspend_sync_across_a_and_b PASSED [  3%]
+tests/unit/test_a_b_integration.py::test_remaining_spec_endpoints_work PASSED [  4%]
+tests/unit/test_admin.py::test_admin_kyb_approval_live_unlocks_comp003_across_b0_b2_b3 PASSED [  6%]
+tests/unit/test_admin.py::test_admin_suspend_shop_invalidates_catalog_cache_and_hides_vouchers PASSED [  7%]
+tests/unit/test_admin.py::test_admin_settlement_payout_and_chaos_fault_injection PASSED [  9%]
+tests/unit/test_admin.py::test_admin_cannot_lower_credit_limit_below_committed_credit PASSED [ 10%]
+tests/unit/test_ai_copilot.py::test_ai_semantic_search_matches_vietnamese_intent_and_hides_suspended_shop PASSED [ 12%]
+tests/unit/test_ai_copilot.py::test_tc16_procurement_copilot_20m_budget_15_staff_moq_compliant PASSED [ 13%]
+tests/unit/test_ai_copilot.py::test_frequently_bought_together_and_cdp_for_you_recommendations PASSED [ 15%]
+tests/unit/test_ai_copilot.py::test_ai_review_hardening_decimal_budgets_no_false_positive_and_stock_cap PASSED [ 16%]
+tests/unit/test_analytics.py::test_cdp_event_tracking_sets_90_day_ttl PASSED [ 18%]
+tests/unit/test_analytics.py::test_tc18_athena_sql_query_returns_3_shops_revenue_and_blocks_mutations PASSED [ 19%]
+tests/unit/test_api.py::TestPersonARestApis::test_01_products_hides_suspended_and_resolves_4_tier_price PASSED [ 21%]
+tests/unit/test_api.py::TestPersonARestApis::test_02_cart_pricing_and_moq_error PASSED [ 22%]
+tests/unit/test_api.py::TestPersonARestApis::test_03_pr_workflow_blocks_requester_above_limit_then_approver_triggers_saga PASSED [ 24%]
+tests/unit/test_api.py::TestPersonARestApis::test_04_full_vietqr_to_bell_to_deliver_invoice_and_settlement PASSED [ 25%]
+tests/unit/test_api.py::TestPersonARestApis::test_05_fault_injection_api_triggers_saga_rollback PASSED [ 27%]
+tests/unit/test_aws_infra.py::test_sam_template_matches_all_11_person_b_tables_and_cloud_resources PASSED [ 28%]
+tests/unit/test_aws_infra.py::test_aws_json_configs_waf_eventbridge_and_cloudwatch PASSED [ 30%]
+tests/unit/test_aws_infra.py::test_athena_ddl_and_all_4_sample_queries_execute_cleanly_on_local_db PASSED [ 31%]
+tests/unit/test_aws_infra.py::test_contract_c3_eventbridge_order_confirmed_subscriber_and_idempotency PASSED [ 33%]
+tests/unit/test_chat.py::test_list_seeded_conversation_and_unread_count PASSED [ 34%]
+tests/unit/test_chat.py::test_tc15_two_way_chat_with_sku_ref_and_mark_read PASSED [ 36%]
+tests/unit/test_chat.py::test_chat_authorization_blocks_other_company_and_other_shop PASSED [ 37%]
+tests/unit/test_e2e_person_b.py::test_full_person_b_e2e_journey_tc12_to_tc18 PASSED [ 39%]
+tests/unit/test_flash_sales.py::test_list_active_flash_sales_returns_seeded_campaigns PASSED [ 40%]
+tests/unit/test_flash_sales.py::test_tc17_flash_sale_50_concurrent_threads_for_10_slots PASSED [ 42%]
+tests/unit/test_flash_sales.py::test_upcoming_flash_sale_is_not_active_and_cannot_be_claimed PASSED [ 43%]
+tests/unit/test_flash_sales.py::test_flash_sale_claim_http_and_kyb_guard PASSED [ 45%]
+tests/unit/test_flash_sales.py::test_catalog_cache_helper_hit_miss_and_invalidation PASSED [ 46%]
+tests/unit/test_foundation.py::test_person_b_table_schemas PASSED        [ 48%]
+tests/unit/test_foundation.py::test_sqlite_crud_optimistic_lock_and_ttl PASSED [ 50%]
+tests/unit/test_foundation.py::test_run_idempotent_executes_once PASSED  [ 51%]
+tests/unit/test_foundation.py::test_cache_and_atomic_flash_sale_concurrency PASSED [ 53%]
+tests/unit/test_foundation.py::test_seed_all_is_idempotent_and_matches_spec PASSED [ 54%]
+tests/unit/test_foundation.py::test_local_runner_rbac_kyb_and_contracts PASSED [ 56%]
+tests/unit/test_foundation.py::test_sqlite_query_escapes_underscore_in_sk_prefix PASSED [ 57%]
+tests/unit/test_foundation.py::test_run_idempotent_cleanup_on_error_and_ttl_expiry PASSED [ 59%]
+tests/unit/test_foundation.py::test_live_kyb_sync_rbac_and_error_handlers PASSED [ 60%]
+tests/unit/test_reviews_tickets.py::test_product_reviews_submit_average_and_ownership_guard PASSED [ 62%]
+tests/unit/test_reviews_tickets.py::test_support_ticket_creation_and_role_scoped_listing PASSED [ 63%]
+tests/unit/test_reviews_tickets.py::test_tc14_maker_checker_dispute_resolution_refunds_wallet_and_deducts_settlement PASSED [ 65%]
+tests/unit/test_reviews_tickets.py::test_review_delivered_guard_refund_cap_and_reject_branch PASSED [ 66%]
+tests/unit/test_saga.py::TestCheckoutSaga::test_01_asl_json_structure_valid PASSED [ 68%]
+tests/unit/test_saga.py::TestCheckoutSaga::test_02_scenario_1_happy_path_vietqr_3_shops PASSED [ 69%]
+tests/unit/test_saga.py::TestCheckoutSaga::test_03_scenario_2a_payment_fail_rollback_c2_c1 PASSED [ 71%]
+tests/unit/test_saga.py::TestCheckoutSaga::test_04_scenario_2b_shipping_fail_rollback_c3_c2_c1 PASSED [ 72%]
+tests/unit/test_saga.py::TestCheckoutSaga::test_05_scenario_3_idempotency_triple_click PASSED [ 74%]
+tests/unit/test_saga.py::TestCheckoutSaga::test_06_scenario_4_concurrency_20_threads_5_toners PASSED [ 75%]
+tests/unit/test_saga.py::TestCheckoutSaga::test_07_kyb_pending_company_blocked_at_t0 PASSED [ 77%]
+tests/unit/test_tenders.py::test_list_and_get_seeded_tender PASSED       [ 78%]
+tests/unit/test_tenders.py::test_create_tender_verified_ok_and_pending_kyb_blocked PASSED [ 80%]
+tests/unit/test_tenders.py::test_submit_bid_ranking_budget_validation_and_suspended_shop PASSED [ 81%]
+tests/unit/test_tenders.py::test_tc13_award_tender_creates_order_via_contract_c4_and_blocks_conflicts PASSED [ 83%]
+tests/unit/test_tenders.py::test_award_tender_blocks_suspended_shop PASSED [ 84%]
+tests/unit/test_vouchers.py::test_list_vouchers_returns_seeded_platform_and_shop PASSED [ 86%]
+tests/unit/test_vouchers.py::test_create_shop_voucher_rbac_duplicate_and_suspended PASSED [ 87%]
+tests/unit/test_vouchers.py::test_tc12_stacking_platform_and_shop_vouchers_with_cap PASSED [ 89%]
+tests/unit/test_vouchers.py::test_voucher_validation_errors_min_order_expired_and_usage_limit PASSED [ 90%]
+tests/unit/test_vouchers.py::test_suspended_shop_voucher_blocked_and_camelcase_payload_supported PASSED [ 92%]
+tests/unit/test_wallet.py::test_get_wallet_balance_returns_seeded_balances_and_tiers PASSED [ 93%]
+tests/unit/test_wallet.py::test_wallet_pay_debit_idempotency_insufficient_and_kyb_guard PASSED [ 95%]
+tests/unit/test_wallet.py::test_wallet_optimistic_lock_conflict_returns_409 PASSED [ 96%]
+tests/unit/test_wallet.py::test_tc14_instant_refund_and_loyalty_tier_upgrade_via_contract_c2 PASSED [ 98%]
+tests/unit/test_wallet.py::test_wallet_admin_requires_company_id_and_ledger_millisecond_ordering PASSED [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  E:\TMDT\b2b-ecommerce-aws\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 66 passed, 1 warning in 5.53s ========================

@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from backend.common.db import get_db
 from backend.common.pricing import PricingError, calculate_cart_pricing, resolve_unit_price
+from backend.database.media_seed import enrich_product_media, enrich_shop_media
 
 router = APIRouter(prefix="/api/v1", tags=["Catalog & Cart"])
 
@@ -69,19 +70,78 @@ def list_users(companyId: Optional[str] = Query(default=None)):
 
 
 @router.get("/shops")
-def list_shops(includeSuspended: bool = Query(default=False)):
-    """List shops from `Shops` table. By default hides SUSPENDED shops (FR-11)."""
+def list_shops(
+    includeSuspended: bool = Query(default=False),
+    search: Optional[str] = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    pageSize: int = Query(default=12, ge=1, le=100),
+):
+    """List shops from `Shops` table with media & pagination. By default hides SUSPENDED shops (FR-11)."""
     db = get_db()
     shops = db.scan("Shops")
     if not includeSuspended:
         shops = [s for s in shops if s.get("status") == "ACTIVE"]
-    shops.sort(key=lambda s: s["shop_id"])
-    return {"shops": shops, "count": len(shops)}
+
+    if search and search.strip():
+        q = search.strip().lower()
+        shops = [
+            s
+            for s in shops
+            if q in (s.get("name") or s.get("shop_name") or "").lower()
+            or q in s.get("shop_id", "").lower()
+            or q in (s.get("category") or "").lower()
+        ]
+
+    prods = db.scan("Products_Catalog")
+    prod_counts: Dict[str, int] = {}
+    for p in prods:
+        if p.get("approval_status", "APPROVED") == "APPROVED" and p.get("status", "ACTIVE") == "ACTIVE":
+            sid = p.get("shop_id", "")
+            prod_counts[sid] = prod_counts.get(sid, 0) + 1
+
+    enriched_shops = []
+    for s in sorted(shops, key=lambda item: item["shop_id"]):
+        es = enrich_shop_media(s)
+        sid = es["shop_id"]
+        enriched_shops.append(
+            {
+                **es,
+                "shopId": sid,
+                "name": es.get("name") or es.get("shop_name") or sid,
+                "logoUrl": es.get("logo_url"),
+                "bannerUrl": es.get("banner_url"),
+                "productCount": prod_counts.get(sid, 0),
+                "rating": es.get("rating", 4.9),
+            }
+        )
+
+    total = len(enriched_shops)
+    total_pages = max(1, (total + pageSize - 1) // pageSize)
+    start = (page - 1) * pageSize
+    paged = enriched_shops[start : start + pageSize]
+    return {
+        "shops": paged,
+        "items": paged,
+        "count": len(paged),
+        "total": total,
+        "pagination": {
+            "page": page,
+            "pageSize": pageSize,
+            "total": total,
+            "totalPages": total_pages,
+        },
+    }
 
 
 @router.get("/shops/{shop_id}")
-def get_shop_detail(shop_id: str, companyId: Optional[str] = Query(default=None)):
-    """Get storefront profile + active products for a specific shop."""
+def get_shop_detail(
+    shop_id: str,
+    companyId: Optional[str] = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    pageSize: int = Query(default=12, ge=1, le=100),
+    sortBy: str = Query(default="default"),
+):
+    """Get storefront profile + active approved products for a specific shop."""
     db = get_db()
     shop = db.get_item("Shops", {"pk": f"SHOP#{shop_id}", "sk": "PROFILE"})
     if not shop:
@@ -89,8 +149,28 @@ def get_shop_detail(shop_id: str, companyId: Optional[str] = Query(default=None)
     if shop.get("status") != "ACTIVE":
         raise HTTPException(status_code=403, detail=f"Cửa hàng {shop_id} đang tạm ngưng hoạt động.")
 
-    products_resp = list_products(shopId=shop_id, companyId=companyId)
-    return {"shop": shop, "products": products_resp["products"]}
+    es = enrich_shop_media(shop)
+    shop_out = {
+        **es,
+        "shopId": es["shop_id"],
+        "name": es.get("name") or es.get("shop_name") or es["shop_id"],
+        "logoUrl": es.get("logo_url"),
+        "bannerUrl": es.get("banner_url"),
+        "rating": es.get("rating", 4.9),
+    }
+
+    products_resp = list_products(
+        shopId=shop_id,
+        companyId=companyId,
+        page=page,
+        pageSize=pageSize,
+        sortBy=sortBy,
+    )
+    return {
+        "shop": shop_out,
+        "products": products_resp["products"],
+        "pagination": products_resp["pagination"],
+    }
 
 
 @router.get("/products")
@@ -100,10 +180,15 @@ def list_products(
     search: Optional[str] = Query(default=None),
     companyId: Optional[str] = Query(default=None),
     qty: Optional[int] = Query(default=None, ge=1),
+    minPrice: Optional[float] = Query(default=None, ge=0),
+    maxPrice: Optional[float] = Query(default=None, ge=0),
+    sortBy: str = Query(default="default"),
+    page: int = Query(default=1, ge=1),
+    pageSize: int = Query(default=12, ge=1, le=100),
 ):
     """
-    List products with real inventory & 4-tier resolvedPrice from DynamoDB.
-    Automatically hides products belonging to SUSPENDED shops (FR-11).
+    List approved products with real inventory, media, pagination & 4-tier resolvedPrice.
+    Automatically hides products belonging to SUSPENDED shops (FR-11) or non-APPROVED products.
     """
     db = get_db()
     from backend.api.flash_sales import get_or_set_products_cache
@@ -122,9 +207,14 @@ def list_products(
 
     q_lower = search.strip().lower() if search else None
 
-    for prod in products:
+    for raw_prod in products:
+        prod = enrich_product_media(raw_prod)
         sid = prod["shop_id"]
         if sid not in active_shops:
+            continue
+        if prod.get("approval_status", "APPROVED") != "APPROVED":
+            continue
+        if prod.get("status", "ACTIVE") != "ACTIVE":
             continue
         if shopId and sid != shopId:
             continue
@@ -146,12 +236,17 @@ def list_products(
         eval_qty = qty if qty is not None else int(prod.get("moq", 1))
         resolved = resolve_unit_price(product=prod, qty=eval_qty, company_id=companyId, db=db)
 
+        if minPrice is not None and resolved["unitPrice"] < minPrice:
+            continue
+        if maxPrice is not None and resolved["unitPrice"] > maxPrice:
+            continue
+
         results.append(
             {
-                "productId": prod["product_id"],
+                "productId": prod.get("product_id") or prod["sku_code"],
                 "skuCode": prod["sku_code"],
                 "shopId": sid,
-                "shopName": active_shops[sid]["name"],
+                "shopName": active_shops[sid].get("name") or active_shops[sid].get("shop_name") or sid,
                 "categoryId": prod.get("category_id"),
                 "name": prod["name"],
                 "unit": prod["unit"],
@@ -167,11 +262,40 @@ def list_products(
                 "priceSource": resolved["priceSource"],
                 "tierLevel": resolved["tierLevel"],
                 "discountPct": resolved["discountPct"],
+                "imageUrl": prod.get("image_url"),
+                "galleryUrls": prod.get("gallery_urls", []),
+                "approvalStatus": prod.get("approval_status", "APPROVED"),
+                "description": prod.get("description", ""),
+                "specs": prod.get("specs", {}),
+                "createdAt": prod.get("created_at", 0),
             }
         )
 
-    results.sort(key=lambda p: (p["shopId"], p["skuCode"]))
-    return {"products": results, "count": len(results)}
+    if sortBy == "price_asc":
+        results.sort(key=lambda p: (p["resolvedPrice"], p["skuCode"]))
+    elif sortBy == "price_desc":
+        results.sort(key=lambda p: (-p["resolvedPrice"], p["skuCode"]))
+    elif sortBy == "newest":
+        results.sort(key=lambda p: (-int(p.get("createdAt") or 0), p["skuCode"]))
+    else:
+        results.sort(key=lambda p: (p["shopId"], p["skuCode"]))
+
+    total = len(results)
+    total_pages = max(1, (total + pageSize - 1) // pageSize)
+    start = (page - 1) * pageSize
+    paged = results[start : start + pageSize]
+    return {
+        "products": paged,
+        "items": paged,
+        "count": len(paged),
+        "total": total,
+        "pagination": {
+            "page": page,
+            "pageSize": pageSize,
+            "total": total,
+            "totalPages": total_pages,
+        },
+    }
 
 
 @router.get("/products/{sku_code}")
@@ -190,6 +314,8 @@ def get_product_detail(
     if not shop or shop.get("status") != "ACTIVE":
         raise HTTPException(status_code=403, detail=f"Sản phẩm {sku_code} thuộc cửa hàng đang tạm ngưng.")
 
+    prod = enrich_product_media(prod)
+    shop = enrich_shop_media(shop)
     wh = prod.get("default_warehouse", "WH-HCM")
     stock = db.get_item(
         "Inventory_Stock",
@@ -199,10 +325,12 @@ def get_product_detail(
     resolved = resolve_unit_price(product=prod, qty=eval_qty, company_id=companyId, db=db)
 
     return {
-        "productId": prod["product_id"],
+        "productId": prod.get("product_id") or prod["sku_code"],
         "skuCode": prod["sku_code"],
         "shopId": prod["shop_id"],
-        "shopName": shop["name"],
+        "shopName": shop.get("name") or shop.get("shop_name") or prod["shop_id"],
+        "shopLogoUrl": shop.get("logo_url"),
+        "shopBannerUrl": shop.get("banner_url"),
         "categoryId": prod.get("category_id"),
         "name": prod["name"],
         "unit": prod["unit"],
@@ -218,6 +346,11 @@ def get_product_detail(
         "priceSource": resolved["priceSource"],
         "tierLevel": resolved["tierLevel"],
         "discountPct": resolved["discountPct"],
+        "imageUrl": prod.get("image_url"),
+        "galleryUrls": prod.get("gallery_urls", []),
+        "approvalStatus": prod.get("approval_status", "APPROVED"),
+        "description": prod.get("description", ""),
+        "specs": prod.get("specs", {}),
     }
 
 

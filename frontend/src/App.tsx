@@ -19,6 +19,16 @@ import { TendersPage } from './pages/buyer/TendersPage';
 import { WalletPage } from './pages/buyer/WalletPage';
 import { SellerDashboardPage } from './pages/seller/SellerDashboardPage';
 import { SellerVouchersTendersPage } from './pages/seller/SellerVouchersTendersPage';
+import { AdminProductApprovalsPage } from './pages/AdminProductApprovalsPage';
+import { AdminShopsPage } from './pages/AdminShopsPage';
+import { CatalogPage } from './pages/CatalogPage';
+import { HomePage } from './pages/HomePage';
+import { ProductDetailPage } from './pages/ProductDetailPage';
+import { RegisterShopPage } from './pages/RegisterShopPage';
+import { SellerInventoryPage } from './pages/SellerInventoryPage';
+import { SellerProductsPage } from './pages/SellerProductsPage';
+import { SellerProfilePage } from './pages/SellerProfilePage';
+import { ShopStorefrontPage } from './pages/ShopStorefrontPage';
 import { useAuthStore } from './stores/authStore';
 
 export default function App() {
@@ -34,10 +44,26 @@ export default function App() {
         {/* === AUTH ROUTES (Full-screen, no portal shell) === */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterBuyerPage />} />
+        <Route
+          path="/register-shop"
+          element={
+            <PublicBuyerLayout>
+              <RegisterShopPage />
+            </PublicBuyerLayout>
+          }
+        />
 
         {/* === PUBLIC / GUEST & BUYER PORTAL (Header 2 tầng chuẩn Shopee x Lazada) === */}
         <Route
           path="/"
+          element={
+            <PublicBuyerLayout>
+              <HomePage />
+            </PublicBuyerLayout>
+          }
+        />
+        <Route
+          path="/flash-sales"
           element={
             <PublicBuyerLayout>
               <FlashSaleHomePage />
@@ -46,6 +72,14 @@ export default function App() {
         />
         <Route
           path="/catalog"
+          element={
+            <PublicBuyerLayout>
+              <CatalogPage />
+            </PublicBuyerLayout>
+          }
+        />
+        <Route
+          path="/marketplace"
           element={
             <PublicBuyerLayout>
               <CoreMarketplacePage initialPage="catalog" />
@@ -64,7 +98,7 @@ export default function App() {
           path="/shops/:shopId"
           element={
             <PublicBuyerLayout>
-              <CoreMarketplacePage initialPage="storefront" />
+              <ShopStorefrontPage />
             </PublicBuyerLayout>
           }
         />
@@ -72,7 +106,7 @@ export default function App() {
           path="/products/:sku"
           element={
             <PublicBuyerLayout>
-              <CoreMarketplacePage initialPage="product" />
+              <ProductDetailPage />
             </PublicBuyerLayout>
           }
         />
@@ -224,13 +258,13 @@ export default function App() {
             </ProtectedRoute>
           }
         />
-        {/* Reserved slots for Person A seller pages */}
+        {/* Person A Seller Pages */}
         <Route
           path="/seller/products"
           element={
             <ProtectedRoute allowed={['SHOP_OWNER']}>
               <SellerSidebarLayout>
-                <CoreMarketplacePage initialPage="seller" />
+                <SellerProductsPage />
               </SellerSidebarLayout>
             </ProtectedRoute>
           }
@@ -240,7 +274,7 @@ export default function App() {
           element={
             <ProtectedRoute allowed={['SHOP_OWNER']}>
               <SellerSidebarLayout>
-                <CoreMarketplacePage initialPage="seller" />
+                <SellerInventoryPage />
               </SellerSidebarLayout>
             </ProtectedRoute>
           }
@@ -250,7 +284,7 @@ export default function App() {
           element={
             <ProtectedRoute allowed={['SHOP_OWNER']}>
               <SellerSidebarLayout>
-                <CoreMarketplacePage initialPage="seller" />
+                <SellerProfilePage />
               </SellerSidebarLayout>
             </ProtectedRoute>
           }
@@ -328,13 +362,13 @@ export default function App() {
             </ProtectedRoute>
           }
         />
-        {/* Reserved slots for Person A admin pages (/admin/shops, /admin/product-approvals) */}
+        {/* Person A Admin Pages (/admin/shops, /admin/product-approvals) */}
         <Route
           path="/admin/shops"
           element={
             <ProtectedRoute allowed={['PLATFORM_ADMIN']}>
               <AdminSidebarLayout>
-                <AdminOperationsPage />
+                <AdminShopsPage />
               </AdminSidebarLayout>
             </ProtectedRoute>
           }
@@ -344,7 +378,7 @@ export default function App() {
           element={
             <ProtectedRoute allowed={['PLATFORM_ADMIN']}>
               <AdminSidebarLayout>
-                <AdminOperationsPage />
+                <AdminProductApprovalsPage />
               </AdminSidebarLayout>
             </ProtectedRoute>
           }

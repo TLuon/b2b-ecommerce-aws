@@ -107,8 +107,10 @@ def seed_all(db: LocalDynamoDBStore | None = None, reset: bool = True) -> Dict[s
             "created_at": now,
         },
     ]
+    from backend.database.media_seed import enrich_product_media, enrich_shop_media
+
     for shop in shops:
-        _merge_put(store, "Shops", shop)
+        _merge_put(store, "Shops", enrich_shop_media(shop))
 
     # 2. Products_Catalog (10 main SKUs + 1 suspended SKU)
     products = [
@@ -328,7 +330,7 @@ def seed_all(db: LocalDynamoDBStore | None = None, reset: bool = True) -> Dict[s
         },
     ]
     for prod in products:
-        _merge_put(store, "Products_Catalog", prod)
+        _merge_put(store, "Products_Catalog", enrich_product_media(prod))
 
     # 3. Inventory_Stock (Optimistic Locking `version` starts at 1)
     inventory_rows = [

@@ -63,7 +63,7 @@ def handler(
 
     return {
         "companyId": company_id,
-        "companyName": company["name"],
+        "companyName": company.get("name") or company.get("company_name") or company_id,
         "paymentMethod": payment_method,
         "shopGroups": cart["shopGroups"],
         "items": cart["items"],
