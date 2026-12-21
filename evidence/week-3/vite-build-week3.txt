@@ -1,0 +1,6 @@
+npm run build: tsc --noEmit && vite build
+1641 modules transformed.
+dist/index.html 0.49 kB
+dist/assets/index-C7RT4lBp.css 41.79 kB
+dist/assets/index-t0gCSyH8.js 489.26 kB
+built in 4.14s (0 errors)

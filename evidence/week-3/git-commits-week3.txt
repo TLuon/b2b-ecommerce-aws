@@ -1,0 +1,12 @@
+24f94ac | TLuon | 2026-12-20 | fix(sync,ui): resolve A+B sync, BUG-01..BUG-07, multi-tab session isolation & unify Shopee-Lazada UI
+e28290d | TLuon | 2026-12-20 | merge: integrate Person B (Cycle B1.2 B0-B7) with Person A Week 3 on dev (85/85 tests passing)
+32f16f0 | TLuon | 2026-12-20 | feat(person-b): complete Cycle B1.2 (B0-B7) auth, VietQR/wallet/cancel saga, profile/notifications, dashboards & AWS media SAM
+628fbbb | Chau Minh Phat | 2026-12-19 | SV Châu Minh Phát (24110294) - Phần A (Tuần 3): Hoàn thiện Media WebP, Upload/Phân trang, Duyệt Shop & SKU và 10 màn hình Shopee-Lazada
+3e57da3 | Chau Minh Phat | 2026-12-17 | SV Châu Minh Phát (24110294): Bổ sung ảnh chạy thực tế 4 kịch bản sự cố Saga, SQS DLQ và tối ưu Lambda Python 3.12
+8f73dba | Chau Minh Phat | 2026-12-17 | SV Châu Minh Phát (24110294): Bổ sung ảnh minh chứng AWS Console, giao diện web chạy thực tế và kết quả kiểm thử tuần 2
+65d95bb | Chau Minh Phat | 2026-12-17 | SV Châu Minh Phát (24110294): Sửa lỗi đồng bộ tên shop, mã sản phẩm và file khởi chạy App.tsx khi chạy web ghép trên nhánh dev
+9931efe | Chau Minh Phat | 2026-12-17 | docs(evidence): add Week 2 AWS Console screenshots, pytest 66/66 and git logs
+153c94e | TLuon | 2026-12-15 | docs(task_new): add comprehensive spec, Shopee-Lazada design system, and A (40%) / B (60%) task split
+7e29f27 | TLuon | 2026-12-13 | fix(sync): unify A+B database, contracts C1-C4, frontend routes, and AWS SAM template
+38059fd | TLuon | 2026-12-13 | merge: integrate feat/person-a and feat/person-b into dev (63/63 tests passing)
+aa24f11 | TLuon | 2026-12-13 | Merge remote-tracking branch 'origin/feat/person-b' into dev
