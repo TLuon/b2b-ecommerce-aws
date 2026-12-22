@@ -1,0 +1,306 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  OfficeHub B2B Enterprise — AWS Academy Learner Lab CloudFormation Stack
+  (Uses existing LabRole; mirrors aws/template.yaml resources without requiring iam:CreateRole).
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+  LabRoleArn:
+    Type: String
+    Default: arn:aws:iam::191950884909:role/LabRole
+  ArtifactsBucket:
+    Type: String
+    Default: officehub-artifacts-dev-191950884909
+  CodeZipKey:
+    Type: String
+    Default: artifacts/officehub-backend.zip
+
+Resources:
+  OfficeHubWebhookSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub "officehub/${Stage}/vietqr-webhook-secret"
+      Description: Secret key used to verify VietQR bank webhook signatures
+      GenerateSecretString:
+        SecretStringTemplate: '{"provider":"vietqr"}'
+        GenerateStringKey: webhookSecret
+        PasswordLength: 32
+        ExcludePunctuation: true
+
+  OfficeHubEventBus:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: !Sub "officehub-events-${Stage}"
+
+  OfficeHubAlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub "officehub-alerts-${Stage}"
+
+  OfficeHubMediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "officehub-media-${Stage}-${AWS::AccountId}"
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ["*"]
+            AllowedMethods: [GET, PUT, POST, HEAD]
+            AllowedOrigins: ["*"]
+            MaxAge: 3600
+
+  OfficeHubDataLakeBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "officehub-datalake-${Stage}-${AWS::AccountId}"
+
+  OfficeHubAthenaResultsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "officehub-athena-results-${Stage}-${AWS::AccountId}"
+
+  OfficeHubDataLakeDB:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: !Sub "officehub_datalake_${Stage}"
+        Description: OfficeHub B2B Data Lake for orders, vouchers & CDP analytics
+
+  OfficeHubAthenaWorkGroup:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: !Sub "officehub-workgroup-${Stage}"
+      State: ENABLED
+      WorkGroupConfiguration:
+        ResultConfiguration:
+          OutputLocation: !Sub "s3://${OfficeHubAthenaResultsBucket}/results/"
+
+  VouchersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-vouchers"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+
+  WalletsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-wallets"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+
+  WalletTxnsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-wallet-txns"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+
+  FlashSalesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-flash-sales"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+
+  TendersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-tenders"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+
+  BidsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-bids"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+
+  ChatThreadsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-chat-threads"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+
+  ChatMessagesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-chat-messages"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+
+  ReviewsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-reviews"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+
+  TicketsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-tickets"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+
+  CdpEventsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "oh-${Stage}-cdp-events"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  EventBridgeHandlerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "oh-${Stage}-eventbridge-handler"
+      Runtime: python3.12
+      Role: !Ref LabRoleArn
+      Handler: backend.api.event_handlers.lambda_handler
+      Timeout: 15
+      MemorySize: 256
+      Code:
+        S3Bucket: !Ref ArtifactsBucket
+        S3Key: !Ref CodeZipKey
+      Environment:
+        Variables:
+          APP_ENV: aws
+          IS_LOCAL: "false"
+          TABLE_PREFIX: !Sub "oh-${Stage}-"
+          EVENT_BUS_NAME: !Ref OfficeHubEventBus
+          DATALAKE_BUCKET: !Ref OfficeHubDataLakeBucket
+
+  UploadsPresignerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "oh-${Stage}-uploads-presigner"
+      Runtime: python3.12
+      Role: !Ref LabRoleArn
+      Handler: backend.saga.aws_lambda_handlers.t0_handler
+      Timeout: 15
+      MemorySize: 256
+      Code:
+        S3Bucket: !Ref ArtifactsBucket
+        S3Key: !Ref CodeZipKey
+      Environment:
+        Variables:
+          APP_ENV: aws
+          IS_LOCAL: "false"
+          TABLE_PREFIX: !Sub "oh-${Stage}-"
+          MEDIA_BUCKET: !Ref OfficeHubMediaBucket
+
+  OrderConfirmedRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub "oh-${Stage}-order-confirmed-rule"
+      EventBusName: !Ref OfficeHubEventBus
+      EventPattern:
+        source:
+          - officehub.orders
+        detail-type:
+          - officehub.order.confirmed
+      State: ENABLED
+      Targets:
+        - Arn: !GetAtt EventBridgeHandlerFunction.Arn
+          Id: EventBridgeHandlerTarget
+
+  EventBridgeLambdaPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref EventBridgeHandlerFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt OrderConfirmedRule.Arn
+
+  OfficeHubHttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub "officehub-b2b-http-api-${Stage}"
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+        AllowHeaders: ["*"]
+
+  OfficeHubHttpApiStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref OfficeHubHttpApi
+      StageName: "$default"
+      AutoDeploy: true
+
+Outputs:
+  MediaBucketName:
+    Value: !Ref OfficeHubMediaBucket
+  DataLakeBucketName:
+    Value: !Ref OfficeHubDataLakeBucket
+  AthenaResultsBucketName:
+    Value: !Ref OfficeHubAthenaResultsBucket
+  EventBusName:
+    Value: !Ref OfficeHubEventBus
+  AlertTopicArn:
+    Value: !Ref OfficeHubAlertTopic
+  HttpApiEndpoint:
+    Value: !GetAtt OfficeHubHttpApi.ApiEndpoint

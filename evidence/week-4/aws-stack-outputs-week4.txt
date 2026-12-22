@@ -1,0 +1,8 @@
+StackName: OfficeHub-B2B-Dev
+StackStatus: CREATE_COMPLETE
+EventBusName = officehub-events-dev
+MediaBucketName = officehub-media-dev-191950884909
+HttpApiEndpoint = https://zhxq5lzwsd.execute-api.us-east-1.amazonaws.com
+AlertTopicArn = arn:aws:sns:us-east-1:191950884909:officehub-alerts-dev
+DataLakeBucketName = officehub-datalake-dev-191950884909
+AthenaResultsBucketName = officehub-athena-results-dev-191950884909
