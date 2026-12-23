@@ -6,6 +6,7 @@
 - **Nhánh chính (`main`):** https://github.com/TLuon/b2b-ecommerce-aws/tree/main
 - **Thư mục minh chứng Tuần 4:** https://github.com/TLuon/b2b-ecommerce-aws/tree/main/evidence/week-4
 - **Slide thuyết trình bảo vệ:** [`v.docs/OfficeHub_B2B_Saga_Presentation.pptx`](https://github.com/TLuon/b2b-ecommerce-aws/blob/main/v.docs/OfficeHub_B2B_Saga_Presentation.pptx)
+- **Video Demo hệ thống (4 Khu vực Web + AWS Console, 06:38):** [`v.docs/demo-officehub-b2b-week4.mp4`](https://github.com/TLuon/b2b-ecommerce-aws/blob/main/v.docs/demo-officehub-b2b-week4.mp4)
 
 ---
 
