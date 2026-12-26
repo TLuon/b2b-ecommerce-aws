@@ -5,8 +5,8 @@
 - **Repository GitHub:** https://github.com/TLuon/b2b-ecommerce-aws
 - **Nhánh chính (`main`):** https://github.com/TLuon/b2b-ecommerce-aws/tree/main
 - **Thư mục minh chứng Tuần 4:** https://github.com/TLuon/b2b-ecommerce-aws/tree/main/evidence/week-4
-- **Slide thuyết trình bảo vệ:** [`v.docs/OfficeHub_B2B_Saga_Presentation.pptx`](https://github.com/TLuon/b2b-ecommerce-aws/blob/main/v.docs/OfficeHub_B2B_Saga_Presentation.pptx)
-- **Video Demo hệ thống (4 Khu vực Web + AWS Console, 06:38):** [`v.docs/demo-officehub-b2b-week4.mp4`](https://github.com/TLuon/b2b-ecommerce-aws/blob/main/v.docs/demo-officehub-b2b-week4.mp4)
+- **Slide thuyết trình bảo vệ (15 slides):** [`docs/slides/OfficeHub-Saga.pptx`](https://github.com/TLuon/b2b-ecommerce-aws/blob/main/docs/slides/OfficeHub-Saga.pptx)
+- **Video Demo hệ thống (4 Khu vực Web + AWS Console, 05:58):** [`v.docs/demo-officehub-b2b-week4.mp4`](https://github.com/TLuon/b2b-ecommerce-aws/blob/main/v.docs/demo-officehub-b2b-week4.mp4)
 
 ---
 
@@ -16,18 +16,18 @@
 
 | Thành viên | MSSV | Vai trò & Phạm vi Tuần 4 | Commit Tuần 4 | Bổ sung Commit Evidence Tuần 3 | Tổng giờ Tuần 4 |
 |---|---|---|---|---|---|
-| **Châu Minh Phát** | 24110294 | Người A (40%) — Deploy CloudFormation `OfficeHub-B2B-Dev` lên AWS Academy Learner Lab, S3 Media (64 ảnh WebP), chụp bằng chứng AWS Console, tổng hợp báo cáo & slide | `20920f2` | `c1766fa`, `0561110` *(21/12)* | **10.5 giờ** |
+| **Châu Minh Phát** | 24110294 | Người A (40%) — Deploy CloudFormation `OfficeHub-B2B-Dev`, S3 Media & 40 ảnh sản phẩm thực tế `.webp`, chụp bằng chứng Console, Video Demo, Slide 15 trang & Báo cáo cuối | `20920f2`, `f45a76a`, `b707b5c`, `ca73637`, `9acb1d8` | `c1766fa`, `0561110` *(21/12)* | **12.5 giờ** |
 | **Trần Thanh Luôn** | 24110280 | Người B (60%) — Bộ kiểm thử Playwright E2E phủ đủ 4 khu vực Portal & đa tab, hoàn thiện tài liệu kỹ thuật | `4f9dae0` | — | **11.0 giờ** |
 
 ### 1.2 Phân rã giờ làm việc theo từng hạng mục công việc (Tuần 4)
 
-#### Châu Minh Phát (MSSV: 24110294 — Tổng: 10.5 giờ)
+#### Châu Minh Phát (MSSV: 24110294 — Tổng: 12.5 giờ)
 | Hạng mục công việc | Chi tiết thực hiện | Thời gian |
 |---|---|---|
-| **1. Chuyển đổi & Deploy CloudFormation lên AWS Learner Lab** | Viết `aws/cloudformation-learner-lab.yaml` và `aws/scripts/deploy_cloud_stack.py` tương thích `LabRole`; triển khai thành công stack `OfficeHub-B2B-Dev` (`CREATE_COMPLETE`) trên `us-east-1` (`191950884909`). | **3.5 giờ** |
-| **2. Đồng bộ Media S3 & Kiểm chứng 28 bảng DynamoDB** | Upload 64 file `.webp` lên `s3://officehub-media-dev-191950884909/uploads/`; kiểm chứng đủ 28 bảng `oh-dev-*`, EventBridge, SNS, Glue/Athena, HTTP API Gateway và lưu log vào `evidence/week-4/`. | **2.5 giờ** |
+| **1. Chuyển đổi & Deploy CloudFormation lên AWS Learner Lab** | Viết `aws/cloudformation-learner-lab.yaml` và `aws/scripts/deploy_cloud_stack.py` tương thích `LabRole`; triển khai thành công stack `OfficeHub-B2B-Dev` (`CREATE_COMPLETE`) trên `us-east-1`. | **3.5 giờ** |
+| **2. Đồng bộ Media S3 & Bộ 40 ảnh sản phẩm thực tế** | Upload 64 file `.webp` lên S3 Media Bucket; thay thế bộ 40 ảnh `.webp` chụp thực tế cho 10 SKU (`A4-DD70`, `PEN-TL027`, `CHAIR-ERGO`, ...) và lưu log `evidence/week-4/`. | **3.5 giờ** |
 | **3. Chụp bằng chứng AWS Console & Kiểm thử chung `main`** | Chụp 4 ảnh AWS Management Console (`CloudFormation`, `S3 Media`, `DynamoDB 28 tables`, `EventBridge`); chạy lại `pytest tests/unit/ -q` đạt `86/86 PASSED` sau khi ghép E2E của B. | **2.0 giờ** |
-| **4. Hoàn thiện Báo cáo cuối, Slide & Kịch bản Demo** | Tổng hợp báo cáo Tuần 4 (Markdown, DOCX/PDF), thiết kế Slide thuyết trình `OfficeHub_B2B_Saga_Presentation.pptx` và kịch bản quay video demo 4 khu vực + AWS. | **2.5 giờ** |
+| **4. Hoàn thiện Báo cáo cuối, Slide 15 trang & Video Demo** | Soạn báo cáo Tuần 4 (`bao-cao-tuan-4.md`, DOCX/PDF), thiết kế Slide `docs/slides/OfficeHub-Saga.pptx` (kèm script `generate_slides.py`, che thông tin nhạy cảm, Speaker Notes 40%/60%) và quay video demo `05:58`. | **3.5 giờ** |
 
 #### Trần Thanh Luôn (MSSV: 24110280 — Tổng: 11.0 giờ)
 | Hạng mục công việc | Chi tiết thực hiện | Thời gian |
