@@ -83,13 +83,13 @@ Toàn bộ ảnh AWS Console & log kiểm thử lưu tại [`evidence/week-4/`](
 ## 4. Khai báo công cụ AI (Viết trực tiếp trong báo cáo)
 
 ### 4.1 Google Antigravity (Gemini 4 Neon / Gemini 4 Hydrogen)
-- **Mức độ sử dụng:** Hỗ trợ rà soát cú pháp CloudFormation tương thích `LabRole` trên AWS Academy Learner Lab và gợi ý khung tài liệu, slide tổng kết cuối kỳ.
-- **Prompt đã dùng:** Phụ trợ kiểm tra lỗi giới hạn quyền IAM `LabRole` khi chuyển đổi từ `aws/template.yaml` sang CloudFormation cho Learner Lab; gợi ý khung báo cáo Tuần 4 và cấu trúc slide thuyết trình.
+- **Mức độ sử dụng:** Hỗ trợ hướng dẫn các bước triển khai CloudFormation tương thích `LabRole` trên AWS Academy Learner Lab và gợi ý khung tài liệu, slide tổng kết cuối kỳ.
+- **Prompt đã dùng:** Hướng dẫn quy trình triển khai `aws/template.yaml` lên AWS Academy Learner Lab với giới hạn quyền IAM `LabRole`, hướng dẫn rà soát lỗi thiếu quyền khi tạo stack và gợi ý khung báo cáo Tuần 4.
 - **Nội dung AI tạo ra:**
-  - Gợi ý cách khai báo `LabRole` cho tài nguyên CloudFormation và danh mục kiểm tra lỗi thiếu quyền khi triển khai trên AWS Academy.
+  - Hướng dẫn từng bước chuẩn bị file CloudFormation dùng `LabRole`, cách đóng gói mã nguồn Lambda/media lên S3 và kiểm tra trạng thái stack trên AWS Console.
   - Gợi ý khung sườn báo cáo tổng kết Tuần 4 và bố cục slide thuyết trình `docs/slides/OfficeHub-Saga.pptx`.
 - **Phần sinh viên tự sửa / hoàn thiện:**
-  - Sinh viên tự cấu hình, triển khai stack `OfficeHub-B2B-Dev` lên AWS Academy Learner Lab (`191950884909`), kiểm tra `CREATE_COMPLETE`, upload 64 ảnh WebP lên S3 và tự chụp 4 ảnh bằng chứng trên AWS Console (`evidence/week-4/`).
+  - Sinh viên tự cấu hình thông số Learner Lab (`191950884909`), trực tiếp chạy triển khai stack `OfficeHub-B2B-Dev` (`CREATE_COMPLETE`), upload 64 ảnh WebP lên S3 và tự chụp 4 ảnh bằng chứng trên AWS Console (`evidence/week-4/`).
   - Tự hoàn thiện bộ 40 ảnh sản phẩm thực tế, quay video demo (`05:58`), chạy lại `pytest tests/unit/ -q` (`86/86 PASSED`) sau khi ghép Playwright E2E (`4f9dae0`) và cập nhật đầy đủ commit (`20920f2`, `f45a76a`, `b707b5c`, `ca73637`, `9acb1d8`, `7e31eb9`, `c1766fa`, `0561110`).
 
 ### 4.2 ChatGPT (GPT-5.6 Sol)
