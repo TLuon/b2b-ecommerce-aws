@@ -83,14 +83,14 @@ Toàn bộ ảnh AWS Console & log kiểm thử lưu tại [`evidence/week-4/`](
 ## 4. Khai báo công cụ AI (Viết trực tiếp trong báo cáo)
 
 ### 4.1 Google Antigravity (Gemini 4 Neon / Gemini 4 Hydrogen)
-- **Mức độ sử dụng:** Hỗ trợ chuyển đổi template SAM sang CloudFormation tương thích `LabRole` cho AWS Academy Learner Lab, tổng hợp tài liệu & slide thuyết trình cuối kỳ.
-- **Prompt đã dùng:** Hỗ trợ viết `aws/cloudformation-learner-lab.yaml` và `aws/scripts/deploy_cloud_stack.py` sử dụng `LabRole` sẵn có để triển khai toàn bộ tài nguyên Cloud trong `aws/template.yaml` mà không làm ảnh hưởng code phần B; hỗ trợ tạo báo cáo Tuần 4 và slide thuyết trình.
+- **Mức độ sử dụng:** Hỗ trợ rà soát cú pháp CloudFormation tương thích `LabRole` trên AWS Academy Learner Lab và gợi ý khung tài liệu, slide tổng kết cuối kỳ.
+- **Prompt đã dùng:** Phụ trợ kiểm tra lỗi giới hạn quyền IAM `LabRole` khi chuyển đổi từ `aws/template.yaml` sang CloudFormation cho Learner Lab; gợi ý khung báo cáo Tuần 4 và cấu trúc slide thuyết trình.
 - **Nội dung AI tạo ra:**
-  - Khung template CloudFormation `OfficeHub-B2B-Dev` (S3, 11 bảng DynamoDB B, EventBridge, SNS, Glue/Athena, 2 Lambda, HTTP API Gateway) và script upload 64 ảnh WebP lên S3.
-  - Khung sườn báo cáo tổng kết Tuần 4 và slide PowerPoint `OfficeHub_B2B_Saga_Presentation.pptx`.
+  - Gợi ý cách khai báo `LabRole` cho tài nguyên CloudFormation và danh mục kiểm tra lỗi thiếu quyền khi triển khai trên AWS Academy.
+  - Gợi ý khung sườn báo cáo tổng kết Tuần 4 và bố cục slide thuyết trình `docs/slides/OfficeHub-Saga.pptx`.
 - **Phần sinh viên tự sửa / hoàn thiện:**
-  - Sinh viên trực tiếp khởi chạy AWS Academy Learner Lab (`191950884909`), kiểm tra `CREATE_COMPLETE` và chụp 4 ảnh bằng chứng thật trên AWS Management Console (`evidence/week-4/`).
-  - Tự chạy kiểm thử lại toàn bộ `pytest tests/unit/ -q` (`86/86 PASSED`) sau khi ghép Playwright E2E 4 khu vực (`4f9dae0`) và bổ sung đầy đủ commit còn thiếu từ Tuần 3 (`c1766fa`, `0561110`).
+  - Sinh viên tự cấu hình, triển khai stack `OfficeHub-B2B-Dev` lên AWS Academy Learner Lab (`191950884909`), kiểm tra `CREATE_COMPLETE`, upload 64 ảnh WebP lên S3 và tự chụp 4 ảnh bằng chứng trên AWS Console (`evidence/week-4/`).
+  - Tự hoàn thiện bộ 40 ảnh sản phẩm thực tế, quay video demo (`05:58`), chạy lại `pytest tests/unit/ -q` (`86/86 PASSED`) sau khi ghép Playwright E2E (`4f9dae0`) và cập nhật đầy đủ commit (`20920f2`, `f45a76a`, `b707b5c`, `ca73637`, `9acb1d8`, `7e31eb9`, `c1766fa`, `0561110`).
 
 ### 4.2 ChatGPT (GPT-5.6 Sol)
 - **Mức độ sử dụng:** Hỗ trợ rà soát đối chiếu danh mục yêu cầu của giảng viên cho báo cáo tổng kết cuối kỳ.
